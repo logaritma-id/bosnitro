@@ -1317,16 +1317,16 @@ export default function OwnerDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row font-sans">
+    <div className="min-h-screen bg-gray-50 flex flex-row font-sans">
       {/* Sidebar - Desktop */}
-      <aside className="w-full md:w-64 bg-[#012B89] text-white flex-shrink-0 md:min-h-screen flex flex-col shadow-xl">
+      <aside className="w-56 lg:w-64 bg-[#012B89] text-white flex-shrink-0 min-h-screen flex flex-col shadow-xl">
         <div className="p-4 border-b border-blue-800/50 flex flex-col items-center justify-center bg-[#01226e]">
           <img src="/logo.png" alt="Al-Kahfi Logo" className="w-40 h-auto object-contain mb-2 drop-shadow-md" />
           <div className="bg-red-600 text-white text-[10px] uppercase font-black tracking-widest px-3 py-1 rounded-full shadow-inner">
             Owner Dashboard
           </div>
         </div>
-        <nav className="p-4 flex flex-row md:flex-col gap-2 overflow-x-auto md:overflow-visible">
+        <nav className="p-3 lg:p-4 flex flex-col gap-1.5 lg:gap-2 overflow-y-auto">
           <button onClick={() => setActiveTab("overview")} className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-all whitespace-nowrap ${activeTab === 'overview' ? 'bg-[#001b5c] text-yellow-400 shadow-inner' : 'text-blue-100 hover:bg-blue-800 hover:text-white'}`}>
             <LayoutDashboard size={20} />
             <span className="font-semibold text-sm">Dashboard</span>
@@ -1363,7 +1363,7 @@ export default function OwnerDashboard() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-h-0 md:h-screen md:overflow-hidden">
+      <main className="flex-1 flex flex-col min-h-0 h-screen overflow-hidden">
         
         {/* Fraud Alert Banner */}
         {showFraudAlert && displayedFraudLogs.length > 0 && (
@@ -1389,7 +1389,7 @@ export default function OwnerDashboard() {
           </div>
         )}
 
-        <header className="bg-white px-4 md:px-8 py-4 md:py-5 border-b shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
+        <header className="bg-white px-4 lg:px-8 py-3 lg:py-4 border-b shadow-sm flex flex-row justify-between items-center gap-4 shrink-0">
           <div>
             <h2 className="text-2xl font-black text-gray-900 capitalize">
               {activeTab === 'overview' && 'Dashboard Executive'}
@@ -1456,13 +1456,13 @@ export default function OwnerDashboard() {
         </header>
 
         {/* Scrollable Content Area */}
-        <div className="flex-1 md:overflow-y-auto p-4 md:p-8 bg-slate-50/50">
+        <div className="flex-1 overflow-y-auto p-4 lg:p-8 bg-slate-50/50">
           
           {/* TAB 1: OVERVIEW */}
           {activeTab === "overview" && (
             <div className="space-y-6">
               {/* Branch Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
                 {displayedBranches.map((branch, i) => (
                   <div key={i} className="bg-white rounded-xl shadow-sm border border-emerald-50 flex flex-col overflow-hidden">
                     <div className="p-3 bg-emerald-50/30 flex flex-col border-b border-emerald-50 gap-1">
@@ -1889,7 +1889,7 @@ export default function OwnerDashboard() {
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-2 gap-4">
                     {/* Input Scan Barcode */}
                     <div className="space-y-3">
                       <label className="block text-xs font-bold text-slate-300 uppercase tracking-wide">

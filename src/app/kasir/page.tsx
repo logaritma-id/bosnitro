@@ -832,13 +832,13 @@ export default function KasirPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen md:h-screen bg-gray-50 font-sans md:overflow-hidden">
+    <div className="flex flex-col h-screen bg-gray-50 font-sans overflow-hidden">
       {/* Hidden Video element for auto-snapshot */}
       <video ref={videoRef} className="hidden" muted playsInline autoPlay />
 
       {/* Header Info - Responsive wrapping */}
-      <header className="bg-gradient-to-r from-red-600 to-red-700 shadow-md border-b-4 border-[#012B89] px-4 lg:px-6 py-2 flex flex-col md:flex-row justify-between items-center z-10 gap-3 shrink-0">
-        <div className="flex items-center space-x-4 md:space-x-6 w-full md:w-auto justify-between md:justify-start">
+      <header className="bg-gradient-to-r from-red-600 to-red-700 shadow-md border-b-4 border-[#012B89] px-3 md:px-6 py-2 flex flex-row justify-between items-center z-10 gap-2 shrink-0">
+        <div className="flex items-center space-x-3 md:space-x-6 shrink-0">
           <div className="flex items-center space-x-3 text-white">
             <img src="/logo.png" alt="Logo Al-Kahfi" className="h-10 w-auto drop-shadow-md" />
             <div className="flex flex-col">
@@ -859,7 +859,7 @@ export default function KasirPage() {
         </div>
         
         <div 
-          className="flex items-center flex-nowrap gap-1.5 md:gap-2 w-full md:w-auto justify-start md:justify-end overflow-x-auto pb-1 md:pb-0 [&::-webkit-scrollbar]:hidden"
+          className="flex items-center flex-nowrap gap-1.5 md:gap-2 shrink-0 overflow-x-auto pb-0 [&::-webkit-scrollbar]:hidden"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {/* Status Kamera */}
@@ -886,9 +886,9 @@ export default function KasirPage() {
       </header>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col md:flex-row md:overflow-hidden relative">
+      <div className="flex-1 flex flex-row overflow-hidden relative">
         {/* Kiri: Area Produk */}
-        <div className={`flex-1 flex-col p-3 md:p-4 space-y-4 md:overflow-y-auto pb-24 md:pb-4 ${mobileView === 'cart' ? 'hidden md:flex' : 'flex'}`}>
+        <div className="flex-1 flex flex-col p-3 md:p-4 space-y-4 overflow-y-auto pb-4">
           {/* Header Tabs */}
           <div className="flex space-x-2 p-1 bg-white rounded-xl shadow-sm border shrink-0">
             <button
@@ -1174,33 +1174,11 @@ export default function KasirPage() {
           </div>
         </div>
 
-        {/* Floating Cart Button for Mobile */}
-        {cart.length > 0 && mobileView === "products" && (
-          <div className="md:hidden fixed bottom-0 left-0 right-0 p-4 bg-white/80 backdrop-blur-md border-t border-gray-200 shadow-[0_-10px_20px_rgba(0,0,0,0.05)] z-30">
-            <button 
-              onClick={() => setMobileView("cart")} 
-              className="w-full bg-blue-600 text-white p-4 rounded-xl font-bold flex justify-between items-center shadow-lg active:scale-[0.98] transition-transform"
-            >
-              <div className="flex items-center space-x-2">
-                <div className="bg-blue-800/50 px-2 py-0.5 rounded-md text-sm">{cart.reduce((s, i) => s + i.qty, 0)}</div>
-                <span>Item</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <span>Rp {totalAmount.toLocaleString('id-ID')}</span>
-                <span>&rarr;</span>
-              </div>
-            </button>
-          </div>
-        )}
-
-        {/* Kanan: Cart / Struk */}
-        <div className={`w-full md:w-[340px] lg:w-[420px] bg-white shadow-xl flex-col border-t md:border-t-0 md:border-l z-10 relative shrink-0 md:h-full ${mobileView === 'cart' ? 'flex' : 'hidden md:flex'}`}>
+        {/* Kanan: Cart / Struk - Always visible on Desktop & Tablet */}
+        <div className="w-[340px] lg:w-[400px] bg-white shadow-xl flex flex-col border-l z-10 relative shrink-0 h-full">
           <div className="p-3 md:p-4 bg-gray-800 text-white flex items-center justify-between shrink-0">
             <div className="flex items-center space-x-2 md:space-x-3">
-              {/* Mobile Back Button */}
-              <button onClick={() => setMobileView('products')} className="md:hidden p-1 bg-gray-700 hover:bg-gray-600 rounded-md mr-1 transition-colors">
-                <ChevronLeft size={20} />
-              </button>
+              
               <ShoppingCart size={20} className="md:w-5 md:h-5" />
               <h2 className="text-base md:text-lg font-bold">Pesanan Saat Ini</h2>
             </div>
@@ -1257,7 +1235,7 @@ export default function KasirPage() {
                   title="Batalkan Transaksi"
                 >
                   <XCircle size={18} className="md:w-5 md:h-5" />
-                  <span className="hidden md:inline md:ml-1.5">Batal</span>
+                  <span className="inline ml-1.5">Batal</span>
                 </button>
                 <button 
                   onClick={reprintLastReceipt}
@@ -1266,7 +1244,7 @@ export default function KasirPage() {
                   title="Cetak Ulang Struk"
                 >
                   <RefreshCcw size={18} className="md:w-5 md:h-5" />
-                  <span className="hidden md:inline md:ml-1.5">Reprint</span>
+                  <span className="inline ml-1.5">Reprint</span>
                 </button>
               </div>
             </div>
