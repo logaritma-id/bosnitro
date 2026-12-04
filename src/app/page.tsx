@@ -1,20 +1,19 @@
-import Link from "next/link";
 import {
-  Activity,
   ArrowRight,
-  BarChart3,
-  Camera,
+  Award,
   CheckCircle2,
-  Cpu,
-  Lock,
+  Clock,
+  Gauge,
   MapPin,
+  MessageCircle,
   Phone,
-  Printer,
+  Receipt,
   ShieldCheck,
-  Smartphone,
+  Sparkles,
   Wrench,
   Zap,
 } from "lucide-react";
+import Link from "next/link";
 
 const BRANCHES = [
   {
@@ -27,48 +26,51 @@ const BRANCHES = [
     name: "Cabang Regency",
     area: "Bekasi Timur / Regency",
     hours: "Setiap Hari • 07.00 – 21.00 WIB",
-    badge: "Aktif",
+    badge: "Buka",
   },
   {
     name: "Cabang Graha Melasty",
     area: "Tambun Selatan, Kab. Bekasi",
     hours: "Setiap Hari • 07.00 – 21.00 WIB",
-    badge: "Aktif",
+    badge: "Buka",
   },
   {
     name: "Cabang Buwek",
     area: "Sumberjaya, Tambun Selatan",
     hours: "Setiap Hari • 07.00 – 21.00 WIB",
-    badge: "Aktif",
+    badge: "Buka",
   },
 ];
 
-const WORKFLOW_STEPS = [
+const SERVICE_STANDARDS = [
   {
     step: "01",
-    title: "Pencatatan Digital (Web POS)",
-    desc: "Operator memilih layanan kendaraan dan mencatat transaksi langsung melalui tablet kasir terhubung cloud.",
-    icon: Smartphone,
+    title: "Cek Kondisi & Pilih Layanan",
+    desc: "Teknisi memeriksa tekanan dan kondisi ban kendaraan Anda sebelum memberikan rekomendasi layanan yang tepat.",
+    icon: Gauge,
   },
   {
     step: "02",
-    title: "Aktivasi Konsul Box (IoT)",
-    desc: "Sistem otomatis mengirim perintah ke Konsul Box (ESP32) untuk membuka katup solenoid sesuai layanan tercatat.",
-    icon: Cpu,
+    title: "Pengisian Nitrogen Presisi",
+    desc: "Peralatan terkalibrasi otomatis memastikan tekanan angin sesuai standar pabrikan motor maupun mobil.",
+    icon: Zap,
   },
   {
     step: "03",
-    title: "Audit Visual CCTV & Struk",
-    desc: "Kamera pengawas mengambil snapshot transaksi secara otomatis dan printer thermal mencetak bukti resmi.",
-    icon: Camera,
+    title: "Standar Keamanan & Kualitas",
+    desc: "Proses pengerjaan bersih, rapi, dan diawasi langsung oleh standar mutu outlet Al-Kahfi.",
+    icon: ShieldCheck,
   },
   {
     step: "04",
-    title: "Laporan Real-Time Owner",
-    desc: "Seluruh omzet, stok, dan laporan shift terkirim seketika ke Dashboard Owner dan notifikasi Telegram.",
-    icon: BarChart3,
+    title: "Transparan & Struk Resmi",
+    desc: "Harga jelas tanpa biaya tersembunyi, disertai bukti transaksi resmi untuk setiap layanan kendaraan Anda.",
+    icon: Receipt,
   },
 ];
+
+const WHATSAPP_URL =
+  "https://wa.me/6281313907843?text=Halo%20Al-Kahfi%2C%20saya%20ingin%20bertanya%20mengenai%20layanan%20atau%20kemitraan.";
 
 export default function Home() {
   return (
@@ -95,34 +97,36 @@ export default function Home() {
 
           <nav className="hidden md:flex items-center gap-6 lg:gap-7 text-sm font-semibold text-slate-600">
             <a href="#layanan" className="hover:text-[#012B89] transition-colors">
-              Layanan
+              Layanan &amp; Harga
             </a>
-            <a href="#teknologi" className="hover:text-[#012B89] transition-colors">
-              Teknologi &amp; Alur Kerja
+            <a href="#keunggulan" className="hover:text-[#012B89] transition-colors">
+              Standar Layanan
             </a>
             <a href="#cabang" className="hover:text-[#012B89] transition-colors">
-              Jaringan Cabang
+              Lokasi Cabang
             </a>
-            <a href="#portal" className="hover:text-[#012B89] transition-colors">
-              Portal Sistem
+            <a href="#kontak" className="hover:text-[#012B89] transition-colors">
+              Hubungi Kami
             </a>
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <Link
-              href="/kasir"
+            <a
+              href="#cabang"
               className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-bold text-[#012B89] bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors whitespace-nowrap"
             >
-              <span className="sm:hidden">Kasir</span>
-              <span className="hidden sm:inline">Portal Kasir</span>
-            </Link>
-            <Link
-              href="/owner"
-              className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-bold text-white bg-[#012B89] hover:bg-blue-900 shadow-sm flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap"
+              <span className="sm:hidden">Cabang</span>
+              <span className="hidden sm:inline">Lokasi Cabang</span>
+            </a>
+            <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap"
             >
-              <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-              <span>Owner</span>
-            </Link>
+              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>WhatsApp</span>
+            </a>
           </div>
         </div>
         {/* Mobile Section Quick Nav */}
@@ -130,14 +134,14 @@ export default function Home() {
           <a href="#layanan" className="hover:text-[#012B89] whitespace-nowrap py-0.5">
             Layanan
           </a>
-          <a href="#teknologi" className="hover:text-[#012B89] whitespace-nowrap py-0.5">
-            Alur Kerja
+          <a href="#keunggulan" className="hover:text-[#012B89] whitespace-nowrap py-0.5">
+            Standar
           </a>
           <a href="#cabang" className="hover:text-[#012B89] whitespace-nowrap py-0.5">
             Cabang
           </a>
-          <a href="#portal" className="hover:text-[#012B89] whitespace-nowrap py-0.5">
-            Portal
+          <a href="#kontak" className="hover:text-[#012B89] whitespace-nowrap py-0.5">
+            Kontak
           </a>
         </nav>
       </header>
@@ -153,106 +157,107 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
             <div className="lg:col-span-7 space-y-3.5 sm:space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-yellow-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-                <Zap className="w-3.5 h-3.5 shrink-0" />
-                <span>Otomatisasi &amp; Standar Layanan Modern</span>
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>Perawatan Ban &amp; Nitrogen Terpercaya</span>
               </div>
 
               <h1 className="text-2xl sm:text-3xl lg:text-[42px] xl:text-5xl font-black leading-[1.15] tracking-tight">
                 Layanan Pengisian Nitrogen &amp; Perawatan Ban Profesional{" "}
-                <span className="text-yellow-300">Berbasis Teknologi IoT</span>
+                <span className="text-yellow-300">untuk Kendaraan Anda</span>
               </h1>
 
               <p className="text-blue-100 text-sm sm:text-base lg:text-lg leading-relaxed max-w-2xl">
-                Al-Kahfi menghadirkan standar baru pelayanan otomotif cepat,
-                presisi, dan transparan. Didukung integrasi{" "}
-                <strong className="text-white">Konsul Box IoT</strong>,{" "}
-                <strong className="text-white">Web POS Kasir</strong>, serta{" "}
-                <strong className="text-white">Audit CCTV Real-Time</strong> di
-                seluruh jaringan cabang kami.
+                Al-Kahfi menghadirkan layanan pengisian angin nitrogen murni,
+                tambal ban tubeless, dan penggantian oli dengan{" "}
+                <strong className="text-white">standar tekanan presisi</strong>,{" "}
+                <strong className="text-white">harga transparan</strong>, serta
+                pelayanan cepat di seluruh cabang kami.
               </p>
 
               <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
-                <Link
-                  href="/kasir"
+                <a
+                  href="#layanan"
                   className="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-red-900/30 flex items-center justify-center gap-2 transition-all"
                 >
-                  <span>Buka Aplikasi Kasir</span>
+                  <span>Lihat Layanan &amp; Harga</span>
                   <ArrowRight className="w-4 h-4" />
-                </Link>
-                <Link
-                  href="/owner"
+                </a>
+                <a
+                  href="#cabang"
                   className="px-5 py-3 rounded-xl bg-white text-[#012B89] hover:bg-slate-100 font-bold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition-all"
                 >
-                  <Lock className="w-4 h-4" />
-                  <span>Dashboard Owner</span>
-                </Link>
-                <Link
-                  href="/status"
+                  <MapPin className="w-4 h-4" />
+                  <span>Cari Cabang Terdekat</span>
+                </a>
+                <a
+                  href={WHATSAPP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all"
                 >
-                  <Activity className="w-4 h-4 text-emerald-400" />
-                  <span>Status Sistem</span>
-                </Link>
+                  <MessageCircle className="w-4 h-4 text-emerald-400" />
+                  <span>Hubungi Kami</span>
+                </a>
               </div>
             </div>
 
             {/* Right Executive Showcase Card */}
             <div className="lg:col-span-5">
               <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 shadow-2xl space-y-3.5 sm:space-y-4">
-                <div className="flex items-center justify-between border-b border-white/15 pb-4">
+                <div className="flex items-center justify-between border-b border-white/15 pb-3.5">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-widest text-yellow-300">
-                      Arsitektur Terintegrasi
+                      Mengapa Memilih Al-Kahfi
                     </p>
                     <h2 className="text-lg font-extrabold text-white mt-0.5">
-                      Al-Kahfi Smart Outlet System
+                      Standar Kualitas &amp; Kenyamanan
                     </h2>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    Cloud Active
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold flex items-center gap-1.5 shrink-0">
+                    <Clock className="w-3.5 h-3.5" />
+                    Buka Setiap Hari
                   </span>
                 </div>
 
                 <div className="space-y-3">
                   <div className="flex items-start gap-3.5 bg-white/10 rounded-2xl p-3.5 border border-white/10">
                     <div className="w-10 h-10 rounded-xl bg-blue-500/30 flex items-center justify-center shrink-0">
-                      <Cpu className="w-5 h-5 text-yellow-300" />
+                      <Gauge className="w-5 h-5 text-yellow-300" />
                     </div>
                     <div>
                       <h3 className="font-bold text-sm text-white">
-                        Konsul Box (ESP32 Controller)
+                        Nitrogen Murni &amp; Tekanan Akurat
                       </h3>
                       <p className="text-xs text-blue-100 mt-0.5">
-                        Kontrol katup solenoid otomatis yang sinkron langsung dengan transaksi kasir.
+                        Menjaga ban lebih dingin, mencegah oksidasi velg, dan membuat tarikan kendaraan lebih ringan.
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-3.5 bg-white/10 rounded-2xl p-3.5 border border-white/10">
                     <div className="w-10 h-10 rounded-xl bg-red-500/30 flex items-center justify-center shrink-0">
-                      <Camera className="w-5 h-5 text-yellow-300" />
+                      <Award className="w-5 h-5 text-yellow-300" />
                     </div>
                     <div>
                       <h3 className="font-bold text-sm text-white">
-                        Verifikasi CCTV &amp; Telegram AI
+                        Teknisi Berpengalaman &amp; Ramah
                       </h3>
                       <p className="text-xs text-blue-100 mt-0.5">
-                        Pengambilan foto otomatis setiap transaksi dan pelaporan langsung ke Owner.
+                        Pengerjaan cepat, teliti, dan menggunakan peralatan standar bengkel modern.
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-3.5 bg-white/10 rounded-2xl p-3.5 border border-white/10">
                     <div className="w-10 h-10 rounded-xl bg-emerald-500/30 flex items-center justify-center shrink-0">
-                      <Printer className="w-5 h-5 text-yellow-300" />
+                      <Receipt className="w-5 h-5 text-yellow-300" />
                     </div>
                     <div>
                       <h3 className="font-bold text-sm text-white">
-                        Kasir Digital &amp; Struk Resmi
+                        Pembayaran Tunai &amp; QRIS + Struk Resmi
                       </h3>
                       <p className="text-xs text-blue-100 mt-0.5">
-                        Mendukung pembayaran Tunai &amp; QRIS dengan cetak struk thermal Bluetooth.
+                        Transaksi tercatat rapi dengan harga standar yang sama di seluruh cabang Al-Kahfi.
                       </p>
                     </div>
                   </div>
@@ -266,9 +271,9 @@ export default function Home() {
       {/* Key Metrics Strip */}
       <section className="bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 text-center lg:text-left">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 text-center lg:text-left">
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-              <div className="text-2xl sm:text-3xl font-black text-[#012B89]">
+              <div className="text-xl sm:text-3xl font-black text-[#012B89]">
                 4 Cabang
               </div>
               <div className="text-xs sm:text-sm font-semibold text-slate-600 mt-1">
@@ -276,27 +281,27 @@ export default function Home() {
               </div>
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-              <div className="text-2xl sm:text-3xl font-black text-[#012B89]">
-                100% Digital
+              <div className="text-xl sm:text-3xl font-black text-[#012B89]">
+                99% Murni
               </div>
               <div className="text-xs sm:text-sm font-semibold text-slate-600 mt-1">
-                Pencatatan transaksi &amp; shift otomatis
+                Kualitas gas nitrogen terfilter optimal
               </div>
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-              <div className="text-2xl sm:text-3xl font-black text-[#012B89]">
-                Real-Time
+              <div className="text-xl sm:text-3xl font-black text-[#012B89]">
+                Tunai &amp; QRIS
               </div>
               <div className="text-xs sm:text-sm font-semibold text-slate-600 mt-1">
-                Audit CCTV &amp; notifikasi Telegram Owner
+                Kemudahan pembayaran non-tunai
               </div>
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-              <div className="text-2xl sm:text-3xl font-black text-red-600">
+              <div className="text-xl sm:text-3xl font-black text-red-600">
                 Presisi Tinggi
               </div>
               <div className="text-xs sm:text-sm font-semibold text-slate-600 mt-1">
-                Tekanan angin optimal &amp; aman bagi ban
+                Tekanan angin aman &amp; stabil untuk ban
               </div>
             </div>
           </div>
@@ -304,10 +309,10 @@ export default function Home() {
       </section>
 
       {/* Services Section */}
-      <section id="layanan" className="py-16 lg:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="text-center max-w-2xl mx-auto mb-12">
+      <section id="layanan" className="py-12 sm:py-16 lg:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
           <span className="text-xs font-extrabold uppercase tracking-widest text-red-600">
-            Layanan Kami
+            Layanan &amp; Tarif Resmi
           </span>
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
             Standar Pelayanan Cepat &amp; Terukur untuk Kendaraan Anda
@@ -413,7 +418,7 @@ export default function Home() {
               Oli, Cairan Tubeless &amp; Aksesoris
             </h3>
             <p className="text-sm text-slate-600 mt-1 mb-4">
-              Tersedia kebutuhan pelumas dan perlindungan ban kendaraan dengan stok terpantau otomatis.
+              Tersedia kebutuhan pelumas dan perlindungan ban kendaraan berkualitas untuk perjalanan Anda.
             </p>
             <ul className="space-y-2.5 text-sm mt-auto pt-4 border-t border-slate-100">
               <li className="flex items-center justify-between">
@@ -442,29 +447,29 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Workflow & IoT Architecture Section */}
-      <section id="teknologi" className="bg-slate-900 text-white py-16 lg:py-20">
+      {/* Standards Section */}
+      <section id="keunggulan" className="bg-slate-900 text-white py-12 sm:py-16 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 sm:mb-12">
             <div className="max-w-2xl">
               <span className="text-xs font-extrabold uppercase tracking-widest text-yellow-400">
-                Workflow Sistem Perusahaan
+                Standar Operasional Al-Kahfi
               </span>
               <h2 className="text-2xl sm:text-3xl font-black mt-2">
-                Alur Operasional Otomatisasi Al-Kahfi
+                Proses Pelayanan Cepat, Rapi &amp; Terstandarisasi
               </h2>
               <p className="text-slate-300 text-sm sm:text-base mt-3">
-                Setiap transaksi di lapangan melewati 4 tahap kendali mutu digital untuk menjamin pelayanan prima bagi pelanggan dan transparansi penuh bagi manajemen.
+                Setiap kendaraan ditangani melalui prosedur pelayanan yang konsisten untuk menjamin keamanan berkendara Anda.
               </p>
             </div>
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-emerald-300 shrink-0">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-emerald-300 shrink-0 self-start md:self-auto">
               <ShieldCheck className="w-4 h-4" />
-              <span>Zero Leakage &amp; Dual-Cutoff Safety</span>
+              <span>Jaminan Kualitas &amp; Harga Resmi</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {WORKFLOW_STEPS.map((item) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+            {SERVICE_STANDARDS.map((item) => {
               const Icon = item.icon;
               return (
                 <div
@@ -495,8 +500,8 @@ export default function Home() {
       </section>
 
       {/* Branches Section */}
-      <section id="cabang" className="py-16 lg:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="text-center max-w-2xl mx-auto mb-12">
+      <section id="cabang" className="py-12 sm:py-16 lg:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
           <span className="text-xs font-extrabold uppercase tracking-widest text-red-600">
             Lokasi Outlet
           </span>
@@ -504,7 +509,7 @@ export default function Home() {
             Jaringan Cabang Resmi Al-Kahfi
           </h2>
           <p className="text-slate-600 text-sm sm:text-base mt-3">
-            Seluruh cabang terhubung dalam satu sistem manajemen pusat secara real-time.
+            Kunjungi outlet terdekat kami untuk perawatan ban dan pengisian nitrogen kendaraan Anda.
           </p>
         </div>
 
@@ -538,75 +543,59 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Portal Access Section */}
-      <section id="portal" className="bg-blue-50/70 border-t border-blue-100 py-14">
+      {/* Contact & Partnership Section */}
+      <section id="kontak" className="bg-blue-50/70 border-t border-blue-100 py-12 sm:py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div className="max-w-xl">
               <span className="text-xs font-extrabold uppercase tracking-widest text-[#012B89]">
-                Akses Internal &amp; Operasional
+                Layanan Pelanggan &amp; Informasi
               </span>
               <h2 className="text-2xl font-black text-slate-900 mt-1">
-                Portal Aplikasi Al-Kahfi
+                Butuh Bantuan atau Informasi Kemitraan?
               </h2>
               <p className="text-sm text-slate-600 mt-2">
-                Pilih portal sesuai peran Anda. Portal Owner dilindungi Master PIN demi menjaga kerahasiaan data keuangan perusahaan.
+                Tim Al-Kahfi siap membantu pertanyaan seputar lokasi cabang, layanan kendaraan, maupun kerja sama bisnis.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 w-full lg:w-auto">
-              <Link
-                href="/kasir"
-                className="px-5 py-4 rounded-2xl bg-[#012B89] hover:bg-blue-900 text-white font-bold text-sm flex items-center justify-between gap-3 shadow-sm transition-colors"
+            <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+              <a
+                href={WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-6 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-sm transition-colors"
               >
-                <div>
-                  <div className="text-xs text-blue-200 font-medium">Operator</div>
-                  <div>Portal Kasir POS</div>
-                </div>
+                <MessageCircle className="w-5 h-5 shrink-0" />
+                <span>Chat WhatsApp (0813-1390-7843)</span>
+              </a>
+              <a
+                href="#layanan"
+                className="px-6 py-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+              >
+                <span>Cek Tarif Layanan</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
-              </Link>
-
-              <Link
-                href="/owner"
-                className="px-5 py-4 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-between gap-3 shadow-sm transition-colors"
-              >
-                <div>
-                  <div className="text-xs text-red-100 font-medium">Manajemen</div>
-                  <div>Owner Dashboard</div>
-                </div>
-                <Lock className="w-4 h-4 shrink-0" />
-              </Link>
-
-              <Link
-                href="/status"
-                className="px-5 py-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-sm flex items-center justify-between gap-3 transition-colors"
-              >
-                <div>
-                  <div className="text-xs text-slate-500 font-medium">Monitoring</div>
-                  <div>Status Sentinel</div>
-                </div>
-                <Activity className="w-4 h-4 text-emerald-600 shrink-0" />
-              </Link>
+              </a>
             </div>
           </div>
         </div>
       </section>
 
       {/* Professional Footer */}
-      <footer className="bg-slate-950 text-slate-400 py-10 mt-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm">
-          <div className="flex items-center gap-3">
+      <footer className="bg-slate-950 text-slate-400 py-8 sm:py-10 mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-center sm:text-left">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-center">
             <span className="font-black text-white tracking-wide">AL-KAHFI</span>
             <span>•</span>
             <span>Smart Nitrogen &amp; Automotive Care</span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 sm:gap-4 flex-wrap justify-center">
             <span className="inline-flex items-center gap-1.5 text-slate-300">
               <Phone className="w-3.5 h-3.5 text-yellow-400" />
               0813-1390-7843
             </span>
-            <span>|</span>
+            <span className="hidden sm:inline">|</span>
             <span>
               Technology Partner:{" "}
               <strong className="text-white">Logaritma ID</strong>

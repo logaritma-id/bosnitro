@@ -33,6 +33,10 @@ interface DeviceState {
 }
 
 export default function SystemStatusPage() {
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [pinInput, setPinInput] = useState("");
+  const [pinError, setPinError] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [device, setDevice] = useState<DeviceState | null>(null);
@@ -49,6 +53,29 @@ export default function SystemStatusPage() {
     message: string;
   } | null>(null);
   const [actionLogs, setActionLogs] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      if (sessionStorage.getItem("alkahfi_owner_auth") === "unlocked") {
+        setIsAuthorized(true);
+      }
+    }
+  }, []);
+
+  const handleUnlockStatus = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pinInput === "alkahfilog2026") {
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("alkahfi_owner_auth", "unlocked");
+      }
+      setIsAuthorized(true);
+      setPinError("");
+      setPinInput("");
+    } else {
+      setPinError("Master Password salah! Akses ditolak.");
+      setPinInput("");
+    }
+  };
 
   const fetchTelemetry = async () => {
     try {
@@ -110,10 +137,11 @@ export default function SystemStatusPage() {
   };
 
   useEffect(() => {
+    if (!isAuthorized) return;
     fetchTelemetry();
     const interval = setInterval(fetchTelemetry, 6000); // Polling otomatis tiap 6 detik
     return () => clearInterval(interval);
-  }, []);
+  }, [isAuthorized]);
 
   // Eksekutor Aksi Perbaikan Sistem
   const executeRepair = async (action: string, label: string) => {
@@ -146,6 +174,59 @@ export default function SystemStatusPage() {
   };
 
   const isSystemAllGood = device?.isOnline && fraudCount === 0 && pendingTrxCount < 5;
+
+  if (!isAuthorized) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 font-sans text-white">
+        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl text-center space-y-6">
+          <div className="flex justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="Logo Al-Kahfi" className="h-16 w-auto object-contain drop-shadow" />
+          </div>
+
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-950/80 border border-red-500/30 text-red-400 text-xs font-bold uppercase tracking-wider">
+              <Lock className="w-3.5 h-3.5" /> Area Internal Terproteksi
+            </div>
+            <h1 className="text-xl font-black text-white tracking-tight">STATUS SENTINEL SISTEM</h1>
+            <p className="text-xs text-slate-400">
+              Halaman ini memuat telemetri perangkat &amp; kendali sistem internal. Masukkan Master Password untuk melanjutkan:
+            </p>
+          </div>
+
+          <form onSubmit={handleUnlockStatus} className="space-y-4">
+            <div>
+              <input
+                type="password"
+                maxLength={32}
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+                placeholder="Masukkan Master Password..."
+                className="w-full text-center text-lg tracking-widest font-mono py-3.5 bg-slate-950 border border-slate-700 rounded-2xl text-white outline-none focus:border-indigo-500 transition placeholder:text-slate-600 placeholder:text-sm placeholder:tracking-normal"
+                autoFocus
+              />
+              {pinError && (
+                <p className="text-xs text-rose-400 font-semibold mt-2">{pinError}</p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 font-bold text-sm text-white rounded-2xl transition shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Unlock className="w-4 h-4" /> Buka Status Sentinel
+            </button>
+          </form>
+
+          <div className="pt-2 border-t border-slate-800/80 flex justify-center text-xs text-slate-500">
+            <Link href="/" className="text-indigo-400 hover:text-indigo-300 font-semibold">
+              ← Kembali ke Halaman Utama
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 md:p-8">
