@@ -16,8 +16,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "POS Kasir Al-Kahfi",
-  description: "Aplikasi Kasir Lapangan & IoT Nitrogen Al-Kahfi",
+  title: "Al-Kahfi | Smart Nitrogen & Automotive Care",
+  description: "Layanan Pengisian Nitrogen & Perawatan Ban Profesional Berbasis Teknologi IoT Al-Kahfi",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -38,26 +38,40 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `
               (function() {
                 try {
-                  var ua = navigator.userAgent || '';
-                  var sw = Math.min(screen.width, screen.height);
-                  var isTablet = /(ipad|tablet|(android(?!.*mobile))|(windows(?!.*phone)(.*touch))|kindle|playbook|silk)/i.test(ua) ||
-                                 (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
-                                 (sw >= 600);
-                  
-                  function applyTabletViewport() {
-                    if (isTablet) {
-                      var meta = document.querySelector('meta[name="viewport"]');
-                      if (!meta) {
-                        meta = document.createElement('meta');
-                        meta.name = 'viewport';
-                        document.head.appendChild(meta);
-                      }
+                  function applyViewport() {
+                    var ua = navigator.userAgent || '';
+                    var path = window.location.pathname || '';
+                    var isAppPortal = path.indexOf('/kasir') === 0 || path.indexOf('/owner') === 0;
+                    var isPhone = /iphone|ipod|android.*mobile|windows phone/i.test(ua);
+                    var sw = Math.min(window.innerWidth || screen.width, window.innerHeight || screen.height);
+                    var isTablet = !isPhone && (
+                      /(ipad|tablet|(android(?!.*mobile))|(windows(?!.*phone)(.*touch))|kindle|playbook|silk)/i.test(ua) ||
+                      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
+                      (sw >= 600 && sw <= 1024)
+                    );
+
+                    var meta = document.querySelector('meta[name="viewport"]');
+                    if (!meta) {
+                      meta = document.createElement('meta');
+                      meta.name = 'viewport';
+                      document.head.appendChild(meta);
+                    }
+
+                    if (isAppPortal && isTablet) {
                       meta.setAttribute('content', 'width=1024, user-scalable=yes');
+                    } else {
+                      meta.setAttribute('content', 'width=device-width, initial-scale=1, user-scalable=yes');
                     }
                   }
 
-                  applyTabletViewport();
-                  window.addEventListener('orientationchange', applyTabletViewport);
+                  applyViewport();
+                  window.addEventListener('orientationchange', applyViewport);
+                  window.addEventListener('popstate', applyViewport);
+                  var origPushState = history.pushState;
+                  history.pushState = function() {
+                    origPushState.apply(this, arguments);
+                    setTimeout(applyViewport, 50);
+                  };
                 } catch(e) {}
               })();
             `,
