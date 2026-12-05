@@ -59,8 +59,25 @@ import {
 } from "../../lib/localDb";
 import { supabase } from "@/lib/supabase";
 
+type PeriodType = "today" | "yesterday" | "7days" | "month" | "year" | "1year" | "2years" | "3years" | "4years" | "5years";
+
+const getPeriodLabel = (period: PeriodType): string => {
+  switch (period) {
+    case "today": return "Hari Ini";
+    case "yesterday": return "Kemarin";
+    case "7days": return "7 Hari Terakhir";
+    case "month": return "Bulan Ini";
+    case "year": return `Tahun Ini (${new Date().getFullYear()})`;
+    case "1year": return "1 Tahun Terakhir";
+    case "2years": return "2 Tahun Terakhir";
+    case "3years": return "3 Tahun Terakhir";
+    case "4years": return "4 Tahun Terakhir";
+    case "5years": return "5 Tahun Terakhir";
+  }
+};
+
 // Helper untuk filter rentang tanggal/hari
-const isWithinPeriod = (dateInput: string | Date | undefined, period: "today" | "yesterday" | "7days" | "month") => {
+const isWithinPeriod = (dateInput: string | Date | undefined, period: PeriodType) => {
   if (!dateInput) return true;
   const d = new Date(dateInput);
   if (isNaN(d.getTime())) return true;
@@ -84,6 +101,21 @@ const isWithinPeriod = (dateInput: string | Date | undefined, period: "today" | 
   if (period === "month") {
     const startMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
     return d >= startMonth && d <= endToday;
+  }
+  if (period === "year") {
+    const startYear = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+    return d >= startYear && d <= endToday;
+  }
+  const yearsMap: Record<string, number> = {
+    "1year": 1,
+    "2years": 2,
+    "3years": 3,
+    "4years": 4,
+    "5years": 5,
+  };
+  if (yearsMap[period]) {
+    const startYearsAgo = new Date(now.getFullYear() - yearsMap[period], now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    return d >= startYearsAgo && d <= endToday;
   }
   return true;
 };
@@ -126,7 +158,7 @@ const DEFAULT_SYSTEM_SETTINGS = {
 export default function OwnerDashboard() {
   const [activeTab, setActiveTab] = useState<"overview" | "cabang" | "stock" | "karyawan" | "audit" | "crm" | "keuangan" | "pengaturan">("overview");
   const [selectedBranch, setSelectedBranch] = useState("Semua Cabang");
-  const [selectedPeriod, setSelectedPeriod] = useState<"today" | "yesterday" | "7days" | "month">("today");
+  const [selectedPeriod, setSelectedPeriod] = useState<PeriodType>("today");
   const [selectedSnapshot, setSelectedSnapshot] = useState<string | null>(null);
   const [selectedFraudModal, setSelectedFraudModal] = useState<any | null>(null);
   const [auditView, setAuditView] = useState<"cctv" | "fraud">("cctv");
@@ -643,10 +675,15 @@ export default function OwnerDashboard() {
   // --- KALKULASI EVALUASI KINERJA & SKEMA KOMISI KARYAWAN (KPI OTOMATIS) ---
   const kpiEvaluations = useMemo(() => {
     // Tentukan hari pembagi rata-rata berdasarkan periode dashboard
-    const periodDays = selectedPeriod === 'today' ? 1 
-      : selectedPeriod === 'yesterday' ? 1 
-      : selectedPeriod === '7days' ? 7 
-      : currentDayOfMonth;
+    const periodDays = selectedPeriod === 'today' || selectedPeriod === 'yesterday' ? 1
+      : selectedPeriod === '7days' ? 7
+      : selectedPeriod === 'month' ? currentDayOfMonth
+      : selectedPeriod === 'year' ? Math.max(1, Math.ceil((Date.now() - new Date(new Date().getFullYear(), 0, 1).getTime()) / 86400000))
+      : selectedPeriod === '1year' ? 365
+      : selectedPeriod === '2years' ? 730
+      : selectedPeriod === '3years' ? 1095
+      : selectedPeriod === '4years' ? 1460
+      : 1825;
 
     // Transaksi completed pada periode yang dipilih
     const completedTrx = rawTransactions.filter(t => isWithinPeriod(t.created_at, selectedPeriod) && t.payment_status === 'COMPLETED');
@@ -1404,8 +1441,8 @@ export default function OwnerDashboard() {
             <p className="text-gray-600 text-xs lg:text-sm font-medium mt-0.5">
               {activeTab === 'overview' ? (
                 selectedBranch === 'Semua Cabang' 
-                  ? `Ringkasan operasional 4 cabang periode ${selectedPeriod === 'today' ? 'hari ini' : selectedPeriod === 'yesterday' ? 'kemarin' : selectedPeriod === '7days' ? '7 hari terakhir' : 'bulan ini'}.` 
-                  : `Memantau operasional khusus cabang ${selectedBranch} periode ${selectedPeriod === 'today' ? 'hari ini' : selectedPeriod === 'yesterday' ? 'kemarin' : selectedPeriod === '7days' ? '7 hari terakhir' : 'bulan ini'}.`
+                  ? `Ringkasan operasional 4 cabang periode ${getPeriodLabel(selectedPeriod).toLowerCase()}.` 
+                  : `Memantau operasional khusus cabang ${selectedBranch} periode ${getPeriodLabel(selectedPeriod).toLowerCase()}.`
               ) : 'Real-time data synchronization via Supabase.'}
             </p>
           </div>
@@ -1414,13 +1451,19 @@ export default function OwnerDashboard() {
               <Calendar size={15} className="text-gray-700 mr-1.5 shrink-0" />
               <select 
                 value={selectedPeriod}
-                onChange={(e) => setSelectedPeriod(e.target.value as any)}
+                onChange={(e) => setSelectedPeriod(e.target.value as PeriodType)}
                 className="bg-transparent text-xs lg:text-sm font-bold text-gray-900 outline-none cursor-pointer whitespace-nowrap"
               >
                 <option value="today">Hari Ini{todayLabel ? ` (${todayLabel})` : ''}</option>
                 <option value="yesterday">Kemarin</option>
                 <option value="7days">7 Hari Terakhir</option>
                 <option value="month">Bulan Ini</option>
+                <option value="year">Tahun Ini ({new Date().getFullYear()})</option>
+                <option value="1year">1 Tahun Terakhir</option>
+                <option value="2years">2 Tahun Terakhir</option>
+                <option value="3years">3 Tahun Terakhir</option>
+                <option value="4years">4 Tahun Terakhir</option>
+                <option value="5years">5 Tahun Terakhir</option>
               </select>
             </div>
             <div className="flex items-center bg-gray-100 rounded-lg px-2.5 py-2 border border-gray-200 shrink-0">
@@ -1476,7 +1519,7 @@ export default function OwnerDashboard() {
                     </div>
                     <div className="p-5 text-center">
                        <p className="text-xs text-gray-700 font-bold mb-1">
-                         Omzet {selectedPeriod === 'today' ? 'Hari Ini' : selectedPeriod === 'yesterday' ? 'Kemarin' : selectedPeriod === '7days' ? '7 Hari' : 'Bulan Ini'}
+                         Omzet {getPeriodLabel(selectedPeriod)}
                        </p>
                        <p className="font-black text-blue-700 text-2xl">Rp {branch.omzet.toLocaleString('id-ID')}</p>
                     </div>
@@ -1608,13 +1651,19 @@ export default function OwnerDashboard() {
                      </h3>
                      <select 
                        value={selectedPeriod}
-                       onChange={(e) => setSelectedPeriod(e.target.value as any)}
+                       onChange={(e) => setSelectedPeriod(e.target.value as PeriodType)}
                        className="text-xs border border-gray-200 rounded-lg px-2.5 py-1 bg-gray-50 outline-none cursor-pointer font-semibold text-gray-700 shrink-0"
                      >
                        <option value="today">Hari Ini</option>
                        <option value="yesterday">Kemarin</option>
                        <option value="7days">7 Hari</option>
                        <option value="month">Bulan Ini</option>
+                       <option value="year">Tahun Ini</option>
+                       <option value="1year">1 Tahun</option>
+                       <option value="2years">2 Tahun</option>
+                       <option value="3years">3 Tahun</option>
+                       <option value="4years">4 Tahun</option>
+                       <option value="5years">5 Tahun</option>
                      </select>
                   </div>
                   <div className="flex-1 flex items-end justify-around pb-2 px-2">
@@ -2356,7 +2405,7 @@ export default function OwnerDashboard() {
                     <div>
                       <h4 className="font-extrabold text-gray-900 text-sm flex items-center gap-2">
                         <Building2 size={16} className="text-blue-600" />
-                        Realisasi Kinerja & Ambang Batas Cabang (Periode: {selectedPeriod === 'today' ? 'Hari Ini' : selectedPeriod === 'yesterday' ? 'Kemarin' : selectedPeriod === '7days' ? '7 Hari Terakhir' : 'Bulan Ini'})
+                        Realisasi Kinerja & Ambang Batas Cabang (Periode: {getPeriodLabel(selectedPeriod)})
                       </h4>
                       <p className="text-xs text-gray-700 font-medium mt-0.5">
                         Rata-rata omzet dihitung dari total omset periode dibagi {kpiEvaluations.periodDays} hari aktif
@@ -3051,7 +3100,7 @@ export default function OwnerDashboard() {
                   <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-200">
                      <div className="flex items-center justify-between mb-1">
                        <p className="text-gray-700 font-extrabold text-sm">
-                         Total Pemasukan ({selectedPeriod === 'today' ? 'Hari Ini' : selectedPeriod === 'yesterday' ? 'Kemarin' : selectedPeriod === '7days' ? '7 Hari Terakhir' : 'Bulan Ini'})
+                         Total Pemasukan ({getPeriodLabel(selectedPeriod)})
                        </p>
                        <span className="p-2 bg-blue-50 text-blue-600 rounded-lg">
                          <DollarSign size={18} />
@@ -3155,7 +3204,7 @@ export default function OwnerDashboard() {
                          Riwayat Transaksi Penjualan ({filteredFinanceSales.length} dari {displayedSales.length} Transaksi)
                        </h3>
                        <p className="text-xs text-gray-600 mt-0.5 font-medium">
-                         Catatan transaksi riil cabang {selectedBranch} periode {selectedPeriod === 'today' ? 'hari ini' : selectedPeriod === 'yesterday' ? 'kemarin' : selectedPeriod === '7days' ? '7 hari terakhir' : 'bulan ini'}.
+                         Catatan transaksi riil cabang {selectedBranch} periode {getPeriodLabel(selectedPeriod).toLowerCase()}.
                        </p>
                      </div>
                      
