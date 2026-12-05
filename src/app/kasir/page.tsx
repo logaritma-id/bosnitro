@@ -832,63 +832,62 @@ export default function KasirPage() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50 font-sans overflow-hidden">
+    <div className="flex flex-col h-screen bg-gray-50 font-sans overflow-hidden touch-manipulation select-none">
       {/* Hidden Video element for auto-snapshot */}
       <video ref={videoRef} className="hidden" muted playsInline autoPlay />
 
-      {/* Header Info - Responsive wrapping */}
-      <header className="bg-gradient-to-r from-red-600 to-red-700 shadow-md border-b-4 border-[#012B89] px-3 md:px-6 py-2 flex flex-row justify-between items-center z-10 gap-2 shrink-0">
-        <div className="flex items-center space-x-3 md:space-x-6 shrink-0">
-          <div className="flex items-center space-x-3 text-white">
+      {/* Header Info - Clean horizontal bar for Desktop & Tablet */}
+      <header className="bg-gradient-to-r from-red-600 to-red-700 shadow-md border-b-4 border-[#012B89] px-4 md:px-6 py-2.5 flex flex-row justify-between items-center z-10 gap-3 shrink-0">
+        <div className="flex items-center space-x-3 md:space-x-5 min-w-0">
+          <div className="flex items-center space-x-3 text-white shrink-0">
             <img src="/logo.png" alt="Logo Al-Kahfi" className="h-10 w-auto drop-shadow-md" />
             <div className="flex flex-col">
-              <span className="font-black text-sm md:text-lg leading-tight drop-shadow-md uppercase">{branchName}</span>
+              <span className="font-black text-base md:text-lg leading-tight drop-shadow-md uppercase">{branchName}</span>
               <span className="text-[10px] font-bold text-yellow-300">Outlet Nitrogen Al-Kahfi</span>
             </div>
           </div>
-          <div className="flex items-center space-x-3 border-l border-white/20 pl-4 md:pl-6">
-            <div className="flex items-center space-x-2 text-white">
-              <User size={18} />
-              <span className="font-medium text-sm md:text-base drop-shadow-md">Kasir: {operator?.name}</span>
+          <div className="flex items-center space-x-3 border-l border-white/20 pl-4 md:pl-5 min-w-0">
+            <div className="flex items-center space-x-1.5 text-white min-w-0">
+              <User size={18} className="shrink-0" />
+              <span className="font-semibold text-sm md:text-base drop-shadow-md truncate">Kasir: {operator?.name}</span>
             </div>
-            <button onClick={() => setAppState("close_shift")} className="px-2.5 py-1 md:px-3 md:py-1.5 bg-yellow-400 text-red-700 hover:bg-yellow-300 rounded-lg text-xs md:text-sm font-black transition-colors shadow-sm flex items-center space-x-1">
-              <LogOut size={14} />
+            <button onClick={() => setAppState("close_shift")} className="shrink-0 px-3 py-2 bg-yellow-400 text-red-700 hover:bg-yellow-300 active:scale-95 rounded-xl text-xs md:text-sm font-black transition-all shadow-sm flex items-center space-x-1.5 cursor-pointer">
+              <LogOut size={15} />
               <span>Tutup Shift</span>
             </button>
           </div>
         </div>
         
         <div 
-          className="flex items-center flex-nowrap gap-1.5 md:gap-2 shrink-0 overflow-x-auto pb-0 [&::-webkit-scrollbar]:hidden"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          className="flex items-center flex-nowrap gap-2 shrink-0"
         >
           {/* Status Kamera */}
-          <div className={`shrink-0 flex items-center space-x-1 px-2.5 py-1 rounded-full text-[11px] md:text-sm font-medium ${
+          <div className={`shrink-0 flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs md:text-sm font-semibold ${
             cameraStatus === 'Ready' ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-600'
           }`}>
-            <Video size={12} className="md:w-[14px] md:h-[14px]" />
+            <Video size={14} />
             <span>Cam: {cameraStatus}</span>
           </div>
           {/* Status IoT */}
-          <div className={`shrink-0 flex items-center space-x-1 px-2.5 py-1 rounded-full text-[11px] md:text-sm font-medium ${iotStatus === 'Online' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-            <Wifi size={12} className="md:w-[14px] md:h-[14px]" />
+          <div className={`shrink-0 flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs md:text-sm font-semibold ${iotStatus === 'Online' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+            <Wifi size={14} />
             <span>IoT: {iotStatus}</span>
           </div>
           {/* Status Printer */}
           <button 
             onClick={handleConnectPrinter}
-            className={`shrink-0 flex items-center space-x-1 px-2.5 py-1 rounded-full text-[11px] md:text-sm font-medium transition-all hover:ring-2 hover:ring-blue-300 ${printerConnected ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 cursor-pointer'}`}
+            className={`shrink-0 flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs md:text-sm font-semibold transition-all active:scale-95 hover:ring-2 hover:ring-blue-300 ${printerConnected ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 cursor-pointer'}`}
           >
-            <Bluetooth size={12} className="md:w-[14px] md:h-[14px]" />
+            <Bluetooth size={14} />
             <span>Printer: {printerConnected ? 'Connected' : 'Disconnected'}</span>
           </button>
         </div>
       </header>
 
-      {/* Main Content Area */}
+      {/* Main Content Area - Side-by-side Desktop & Tablet Layout */}
       <div className="flex-1 flex flex-row overflow-hidden relative">
         {/* Kiri: Area Produk */}
-        <div className="flex-1 flex flex-col p-3 md:p-4 space-y-4 overflow-y-auto pb-4">
+        <div className="flex-1 min-w-0 flex flex-col p-4 space-y-4 overflow-y-auto pb-4">
           {/* Header Tabs */}
           <div className="flex space-x-2 p-1 bg-white rounded-xl shadow-sm border shrink-0">
             <button
@@ -1175,7 +1174,7 @@ export default function KasirPage() {
         </div>
 
         {/* Kanan: Cart / Struk - Always visible on Desktop & Tablet */}
-        <div className="w-[340px] lg:w-[400px] bg-white shadow-xl flex flex-col border-l z-10 relative shrink-0 h-full">
+        <div className="w-[340px] xl:w-[410px] bg-white shadow-xl flex flex-col border-l z-10 relative shrink-0 h-full">
           <div className="p-3 md:p-4 bg-gray-800 text-white flex items-center justify-between shrink-0">
             <div className="flex items-center space-x-2 md:space-x-3">
               
@@ -1203,18 +1202,18 @@ export default function KasirPage() {
                       <div className="text-xs md:text-sm text-gray-700 font-bold mt-0.5 md:mt-1">Rp {item.harga.toLocaleString('id-ID')} / item</div>
                     </div>
                     
-                    <div className="flex items-center space-x-1 md:space-x-2 shrink-0">
-                      <div className="flex items-center bg-gray-50 rounded-lg p-0.5 md:p-1 border border-gray-200">
-                        <button onClick={() => updateQty(item.id, -1)} className="p-1.5 md:p-2 text-gray-800 hover:bg-gray-200 rounded-md transition-colors">
-                          <Minus size={14} className="md:w-4 md:h-4 stroke-[3]" />
+                    <div className="flex items-center space-x-1.5 md:space-x-2 shrink-0">
+                      <div className="flex items-center bg-gray-50 rounded-xl p-1 border border-gray-200">
+                        <button onClick={() => updateQty(item.id, -1)} className="p-2.5 text-gray-800 hover:bg-gray-200 active:bg-gray-300 rounded-lg transition-colors cursor-pointer">
+                          <Minus size={16} className="stroke-[3]" />
                         </button>
-                        <span className="font-black w-6 md:w-8 text-center text-sm md:text-base text-gray-900">{item.qty}</span>
-                        <button onClick={() => updateQty(item.id, 1)} className="p-1.5 md:p-2 text-gray-800 hover:bg-gray-200 rounded-md transition-colors">
-                          <Plus size={14} className="md:w-4 md:h-4 stroke-[3]" />
+                        <span className="font-black w-8 text-center text-base text-gray-900">{item.qty}</span>
+                        <button onClick={() => updateQty(item.id, 1)} className="p-2.5 text-gray-800 hover:bg-gray-200 active:bg-gray-300 rounded-lg transition-colors cursor-pointer">
+                          <Plus size={16} className="stroke-[3]" />
                         </button>
                       </div>
-                      <button onClick={() => removeItem(item.id)} className="p-1.5 md:p-2 text-red-600 hover:bg-red-50 rounded-lg border border-transparent hover:border-red-200 transition-colors">
-                        <Trash2 size={18} className="md:w-5 md:h-5" />
+                      <button onClick={() => removeItem(item.id)} className="p-2.5 text-red-600 hover:bg-red-50 active:bg-red-100 rounded-xl border border-transparent hover:border-red-200 transition-colors cursor-pointer">
+                        <Trash2 size={20} />
                       </button>
                     </div>
                   </div>
@@ -1337,7 +1336,7 @@ export default function KasirPage() {
               <div className="flex bg-gray-200 p-1 rounded-xl">
                 <button
                   onClick={() => setPaymentMethod("CASH")}
-                  className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${
+                  className={`flex-1 py-3 rounded-lg text-sm font-bold transition-all cursor-pointer ${
                     paymentMethod === "CASH" ? "bg-white text-blue-700 shadow-sm font-black" : "text-gray-700 font-bold hover:text-gray-900"
                   }`}
                 >
@@ -1345,7 +1344,7 @@ export default function KasirPage() {
                 </button>
                 <button
                   onClick={() => setPaymentMethod("QRIS")}
-                  className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${
+                  className={`flex-1 py-3 rounded-lg text-sm font-bold transition-all cursor-pointer ${
                     paymentMethod === "QRIS" ? "bg-white text-blue-700 shadow-sm font-black" : "text-gray-700 font-bold hover:text-gray-900"
                   }`}
                 >
@@ -1376,9 +1375,9 @@ export default function KasirPage() {
                   </div>
                   
                   <div className="flex space-x-2">
-                    <button onClick={() => setCashReceived(totalAmount)} className="flex-1 py-2 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-700 hover:bg-blue-50 hover:border-blue-300 transition-colors shadow-sm">Uang Pas</button>
-                    <button onClick={() => setCashReceived(50000)} className="flex-1 py-2 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-700 hover:bg-blue-50 hover:border-blue-300 transition-colors shadow-sm">50rb</button>
-                    <button onClick={() => setCashReceived(100000)} className="flex-1 py-2 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-700 hover:bg-blue-50 hover:border-blue-300 transition-colors shadow-sm">100rb</button>
+                    <button onClick={() => setCashReceived(totalAmount)} className="flex-1 py-3 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-700 hover:bg-blue-50 hover:border-blue-300 active:scale-95 transition-all shadow-sm cursor-pointer">Uang Pas</button>
+                    <button onClick={() => setCashReceived(50000)} className="flex-1 py-3 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-700 hover:bg-blue-50 hover:border-blue-300 active:scale-95 transition-all shadow-sm cursor-pointer">50rb</button>
+                    <button onClick={() => setCashReceived(100000)} className="flex-1 py-3 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-700 hover:bg-blue-50 hover:border-blue-300 active:scale-95 transition-all shadow-sm cursor-pointer">100rb</button>
                   </div>
                 </div>
               )}
