@@ -1389,9 +1389,9 @@ export default function OwnerDashboard() {
           </div>
         )}
 
-        <header className="bg-white px-4 lg:px-8 py-3 lg:py-4 border-b shadow-sm flex flex-row justify-between items-center gap-4 shrink-0">
-          <div>
-            <h2 className="text-2xl font-black text-gray-900 capitalize">
+        <header className="bg-white px-5 lg:px-8 py-4 border-b shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-xl lg:text-2xl font-black text-gray-900 capitalize truncate">
               {activeTab === 'overview' && 'Dashboard Executive'}
               {activeTab === 'cabang' && 'Manajemen Cabang'}
               {activeTab === 'audit' && 'Audit CCTV & Log Fraud Telegram'}
@@ -1401,7 +1401,7 @@ export default function OwnerDashboard() {
               {activeTab === 'keuangan' && 'Laporan Keuangan'}
               {activeTab === 'pengaturan' && 'Pengaturan Sistem'}
             </h2>
-            <p className="text-gray-700 text-sm font-medium">
+            <p className="text-gray-600 text-xs lg:text-sm font-medium mt-0.5">
               {activeTab === 'overview' ? (
                 selectedBranch === 'Semua Cabang' 
                   ? `Ringkasan operasional 4 cabang periode ${selectedPeriod === 'today' ? 'hari ini' : selectedPeriod === 'yesterday' ? 'kemarin' : selectedPeriod === '7days' ? '7 hari terakhir' : 'bulan ini'}.` 
@@ -1409,13 +1409,13 @@ export default function OwnerDashboard() {
               ) : 'Real-time data synchronization via Supabase.'}
             </p>
           </div>
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 sm:space-x-3 w-full md:w-auto">
-            <div className="flex-1 sm:flex-initial flex items-center bg-gray-100 rounded-lg px-3 py-2 border min-w-[140px]">
-              <Calendar size={16} className="text-gray-700 mr-2 shrink-0" />
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex items-center bg-gray-100 rounded-lg px-2.5 py-2 border border-gray-200 shrink-0">
+              <Calendar size={15} className="text-gray-700 mr-1.5 shrink-0" />
               <select 
                 value={selectedPeriod}
                 onChange={(e) => setSelectedPeriod(e.target.value as any)}
-                className="bg-transparent text-sm font-bold text-gray-900 outline-none w-full md:w-auto cursor-pointer"
+                className="bg-transparent text-xs lg:text-sm font-bold text-gray-900 outline-none cursor-pointer whitespace-nowrap"
               >
                 <option value="today">Hari Ini{todayLabel ? ` (${todayLabel})` : ''}</option>
                 <option value="yesterday">Kemarin</option>
@@ -1423,12 +1423,12 @@ export default function OwnerDashboard() {
                 <option value="month">Bulan Ini</option>
               </select>
             </div>
-            <div className="flex-1 sm:flex-initial flex items-center bg-gray-100 rounded-lg px-3 py-2 border min-w-[140px]">
-              <Building2 size={16} className="text-gray-700 mr-2 shrink-0" />
+            <div className="flex items-center bg-gray-100 rounded-lg px-2.5 py-2 border border-gray-200 shrink-0">
+              <Building2 size={15} className="text-gray-700 mr-1.5 shrink-0" />
               <select 
                 value={selectedBranch}
                 onChange={(e) => setSelectedBranch(e.target.value)}
-                className="bg-transparent text-sm font-bold text-gray-900 outline-none w-full md:w-auto cursor-pointer"
+                className="bg-transparent text-xs lg:text-sm font-bold text-gray-900 outline-none cursor-pointer whitespace-nowrap"
               >
                 <option value="Semua Cabang">Semua Cabang</option>
                 {branchStats.map(b => <option key={b.name} value={b.name}>{b.name}</option>)}
@@ -1437,20 +1437,20 @@ export default function OwnerDashboard() {
             {activeTab === 'overview' && (
                <Link 
                  href="/status"
-                 className="hidden md:flex items-center space-x-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-2 rounded-lg ml-2 transition shadow-xs cursor-pointer group"
+                 className="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-2 rounded-lg transition shadow-xs cursor-pointer group whitespace-nowrap shrink-0"
                >
-                 <CheckCircle size={16} className="text-emerald-500 group-hover:scale-110 transition" />
-                 <span className="text-xs font-bold">Semua Sistem Online</span>
-                 <span className="text-[10px] bg-emerald-200/80 text-emerald-900 px-1.5 py-0.5 rounded font-mono font-semibold">DevOps Sentinel</span>
+                 <CheckCircle size={15} className="text-emerald-500 group-hover:scale-110 transition shrink-0" />
+                 <span className="text-xs font-bold">Sistem Online</span>
+                 <span className="hidden xl:inline text-[10px] bg-emerald-200/80 text-emerald-900 px-1.5 py-0.5 rounded font-mono font-semibold">Sentinel</span>
                </Link>
             )}
             <button 
               onClick={handleLockOwner} 
-              className="flex items-center space-x-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-300 px-3 py-2 rounded-lg ml-2 transition text-xs font-bold cursor-pointer" 
+              className="flex items-center gap-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-300 px-3 py-2 rounded-lg transition text-xs font-bold cursor-pointer whitespace-nowrap shrink-0" 
               title="Kunci Dashboard Owner"
             >
               <LogOut size={15} />
-              <span className="hidden sm:inline">Kunci</span>
+              <span>Kunci</span>
             </button>
           </div>
         </header>
@@ -1499,13 +1499,16 @@ export default function OwnerDashboard() {
               </div>
               
               {/* Bottom 3 Columns */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
                 
                 {/* Col 1: Live Fraud & Audit Stream */}
-                <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col h-80">
-                  <div className="flex justify-between items-center mb-4">
-                     <h3 className="font-bold text-gray-800 flex items-center"><Camera size={18} className="mr-2 text-blue-900" /> Live Fraud & Audit Stream</h3>
-                     <button onClick={() => setActiveTab("audit")} className="text-blue-600 text-xs font-bold hover:underline">Lihat Semua</button>
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col h-80 min-w-0">
+                  <div className="flex justify-between items-center gap-2 mb-4">
+                     <h3 className="font-extrabold text-gray-900 text-sm flex items-center gap-2 min-w-0 truncate">
+                       <Camera size={17} className="text-blue-900 shrink-0" />
+                       <span className="truncate">Live Fraud &amp; Audit</span>
+                     </h3>
+                     <button onClick={() => setActiveTab("audit")} className="text-blue-600 text-xs font-bold hover:underline shrink-0 whitespace-nowrap cursor-pointer">Lihat Semua</button>
                   </div>
                   <div className="flex-1 overflow-x-auto overflow-y-hidden flex space-x-3 pb-2">
                      {displayedSnapshots.slice(0, 5).map((snap, idx) => (
@@ -1525,23 +1528,23 @@ export default function OwnerDashboard() {
                 </div>
 
                 {/* Col 2: Telegram Fraud Alert Log */}
-                <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col h-80">
-                  <div className="flex justify-between items-center mb-3">
-                    <div className="flex items-center space-x-2">
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col h-80 min-w-0">
+                  <div className="flex justify-between items-center gap-2 mb-3">
+                    <div className="flex items-center gap-2 min-w-0">
                       <div className="p-1.5 bg-blue-50 text-blue-600 rounded-lg shrink-0">
                         <Send size={15} />
                       </div>
-                      <h3 className="font-extrabold text-gray-900 text-sm md:text-base flex items-center">
-                        <span>Telegram Fraud Alert Log</span>
+                      <h3 className="font-extrabold text-gray-900 text-sm truncate">
+                        Telegram Fraud Alert
                       </h3>
-                      <span className="inline-flex items-center text-[10px] bg-emerald-50 text-emerald-700 font-extrabold px-2 py-0.5 rounded-full border border-emerald-200">
+                      <span className="inline-flex items-center text-[10px] bg-emerald-50 text-emerald-700 font-extrabold px-2 py-0.5 rounded-full border border-emerald-200 shrink-0 whitespace-nowrap">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse mr-1"></span>
                         Bot Live
                       </span>
                     </div>
                     <button 
                       onClick={() => setActiveTab("audit")} 
-                      className="text-blue-600 text-xs font-bold hover:text-blue-800 hover:underline flex items-center space-x-0.5 shrink-0"
+                      className="text-blue-600 text-xs font-bold hover:text-blue-800 hover:underline flex items-center space-x-0.5 shrink-0 whitespace-nowrap cursor-pointer"
                     >
                       <span>Lihat Semua</span>
                       <span className="text-[10px]">&rarr;</span>
@@ -1598,15 +1601,15 @@ export default function OwnerDashboard() {
                 </div>
 
                 {/* Col 3: Grafik Omzet */}
-                <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col h-80">
-                  <div className="flex justify-between items-center mb-6">
-                     <h3 className="font-bold text-gray-800 text-sm md:text-base">
-                       Grafik Omzet 4 Cabang ({selectedPeriod === 'today' ? 'Hari Ini' : selectedPeriod === 'yesterday' ? 'Kemarin' : selectedPeriod === '7days' ? '7 Hari Terakhir' : 'Bulan Ini'})
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col h-80 min-w-0 lg:col-span-2 xl:col-span-1">
+                  <div className="flex justify-between items-center gap-2 mb-6">
+                     <h3 className="font-extrabold text-gray-900 text-sm truncate">
+                       Grafik Omzet 4 Cabang
                      </h3>
                      <select 
                        value={selectedPeriod}
                        onChange={(e) => setSelectedPeriod(e.target.value as any)}
-                       className="text-xs border rounded px-2 py-1 bg-gray-50 outline-none cursor-pointer font-semibold text-gray-700"
+                       className="text-xs border border-gray-200 rounded-lg px-2.5 py-1 bg-gray-50 outline-none cursor-pointer font-semibold text-gray-700 shrink-0"
                      >
                        <option value="today">Hari Ini</option>
                        <option value="yesterday">Kemarin</option>
