@@ -2079,77 +2079,94 @@ export default function OwnerDashboard() {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-gray-100 text-gray-800 text-xs uppercase tracking-wider font-extrabold">
-                      <th className="p-4 font-bold border-b">Nama Layanan / Barang</th>
-                      <th className="p-4 font-bold border-b">Barcode / SKU</th>
-                      <th className="p-4 font-bold border-b">Kategori</th>
-                      <th className="p-4 font-bold border-b text-right">Harga Jual</th>
-                      <th className="p-4 font-bold border-b text-right">HPP (Modal)</th>
-                      <th className="p-4 font-bold border-b text-right">Margin</th>
-                      <th className="p-4 font-bold border-b text-center">Stok Fisik</th>
-                      <th className="p-4 font-bold border-b">Status</th>
-                      <th className="p-4 font-bold border-b text-right">Aksi</th>
+                      <th className="px-4 py-3.5 font-bold border-b whitespace-nowrap">Nama Layanan / Barang</th>
+                      <th className="px-4 py-3.5 font-bold border-b whitespace-nowrap">Barcode / SKU</th>
+                      <th className="px-4 py-3.5 font-bold border-b whitespace-nowrap">Kategori</th>
+                      <th className="px-4 py-3.5 font-bold border-b text-right whitespace-nowrap">Harga Jual</th>
+                      <th className="px-4 py-3.5 font-bold border-b text-right whitespace-nowrap">HPP (Modal)</th>
+                      <th className="px-4 py-3.5 font-bold border-b text-right whitespace-nowrap">Margin</th>
+                      <th className="px-4 py-3.5 font-bold border-b text-center whitespace-nowrap">Stok Fisik</th>
+                      <th className="px-4 py-3.5 font-bold border-b whitespace-nowrap">Status</th>
+                      <th className="px-4 py-3.5 font-bold border-b text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-gray-100 text-sm">
                     {products.map((prod) => (
                       <tr key={prod.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-4 font-bold text-gray-900 flex items-center space-x-3">
-                          <img src={prod.img} alt={prod.name} className="w-10 h-10 rounded-md object-cover border" />
-                          <span>{prod.name}</span>
+                        <td className="px-4 py-3.5 font-bold text-gray-900 min-w-[200px]">
+                          <div className="flex items-center space-x-3">
+                            {prod.img ? (
+                              <img
+                                src={prod.img}
+                                alt={prod.name}
+                                onError={(e) => {
+                                  const img = e.currentTarget;
+                                  img.onerror = null;
+                                  img.src = `https://placehold.co/100x100/1e293b/ffffff?text=${encodeURIComponent((prod.name || "P").slice(0, 2).toUpperCase())}`;
+                                }}
+                                className="w-10 h-10 rounded-lg object-cover border border-gray-200 bg-slate-100 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-lg bg-slate-800 text-white font-black text-xs flex items-center justify-center border border-slate-700 shrink-0">
+                                {(prod.name || "P").slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
+                            <span className="leading-snug">{prod.name}</span>
+                          </div>
                         </td>
-                        <td className="p-4">
+                        <td className="px-4 py-3.5 whitespace-nowrap">
                           {prod.barcode ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded font-mono font-bold text-xs bg-slate-100 text-slate-800 border border-slate-200">
-                              <ScanLine size={12} className="mr-1 text-slate-500" />
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-md font-mono font-bold text-xs bg-slate-100 text-slate-800 border border-slate-200 whitespace-nowrap">
+                              <ScanLine size={12} className="mr-1.5 text-slate-500 shrink-0" />
                               {prod.barcode}
                             </span>
                           ) : (
-                            <span className="text-xs text-gray-400 italic">Belum ada</span>
+                            <span className="text-xs text-gray-400 italic whitespace-nowrap">Belum ada</span>
                           )}
                         </td>
-                        <td className="p-4">
+                        <td className="px-4 py-3.5 whitespace-nowrap">
                           {prod.category === 'nitrogen' ? (
                             prod.name.toLowerCase().includes('mobil') ? (
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-100 text-cyan-800 border border-cyan-200">
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-100 text-cyan-800 border border-cyan-200 whitespace-nowrap">
                                 🚗 Nitrogen Mobil
                               </span>
                             ) : (
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200 whitespace-nowrap">
                                 🏍️ Nitrogen Motor
                               </span>
                             )
                           ) : (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200 whitespace-nowrap">
                               🛒 Ritel
                             </span>
                           )}
                         </td>
-                        <td className="p-4 text-right font-semibold text-gray-700">Rp {prod.harga.toLocaleString('id-ID')}</td>
-                        <td className="p-4 text-right font-bold text-gray-700">Rp {prod.hpp.toLocaleString('id-ID')}</td>
-                        <td className="p-4 text-right font-black text-emerald-600">
-                          {Math.round(((prod.harga - prod.hpp) / prod.harga) * 100)}%
+                        <td className="px-4 py-3.5 text-right font-bold text-gray-800 whitespace-nowrap">Rp {prod.harga.toLocaleString('id-ID')}</td>
+                        <td className="px-4 py-3.5 text-right font-semibold text-gray-600 whitespace-nowrap">Rp {prod.hpp.toLocaleString('id-ID')}</td>
+                        <td className="px-4 py-3.5 text-right font-black text-emerald-600 whitespace-nowrap">
+                          {prod.harga > 0 ? Math.round(((prod.harga - prod.hpp) / prod.harga) * 100) : 0}%
                         </td>
-                        <td className="p-4 text-center font-bold text-gray-800">
+                        <td className="px-4 py-3.5 text-center font-bold text-gray-800 whitespace-nowrap">
                           {prod.stok > 900 ? '∞' : prod.stok}
                         </td>
-                        <td className="p-4">
+                        <td className="px-4 py-3.5 whitespace-nowrap">
                           {prod.stok < 5 ? (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">
-                              <AlertCircle size={12} className="mr-1" /> Stok Menipis
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 whitespace-nowrap">
+                              <AlertCircle size={12} className="mr-1 shrink-0" /> Stok Menipis
                             </span>
                           ) : (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700 whitespace-nowrap">
                               Aman
                             </span>
                           )}
                         </td>
-                        <td className="p-4 text-right">
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <button 
                             onClick={() => {
                               setNewProduct({ ...prod });
                               setShowProductModal(true);
                             }}
-                            className="text-blue-600 font-bold text-sm hover:text-blue-800"
+                            className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
                           >
                             Edit
                           </button>
