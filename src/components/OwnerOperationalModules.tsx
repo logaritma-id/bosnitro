@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   calculateFinancialSummary,
+  calculateNightShiftProfitShare,
   calculateOutletIncentive,
   calculateSupervisorIncentive,
   DEFAULT_MONTHLY_EXPENSES,
@@ -585,6 +586,110 @@ export function PendapatanVsOperasionalCard({
             <span>Tambah Biaya</span>
           </button>
         </form>
+      </div>
+    </div>
+  );
+}
+
+export function NightShiftProfitShareCard({
+  transactions,
+  products,
+  branches,
+  periodLabel,
+}: {
+  transactions: any[];
+  products: any[];
+  branches: { name: string }[];
+  periodLabel: string;
+}) {
+  const { byBranch, totals } = useMemo(
+    () => calculateNightShiftProfitShare(transactions, products, branches),
+    [transactions, products, branches]
+  );
+
+  return (
+    <div className="bg-white rounded-2xl shadow-sm border border-indigo-200 overflow-hidden">
+      <div className="p-5 border-b bg-gradient-to-r from-indigo-950 via-[#012B89] to-blue-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h3 className="font-extrabold text-base flex items-center gap-2">
+            <Award size={18} className="text-yellow-300 shrink-0" />
+            <span>Bagi Hasil Jam 19.00 – Tutup (30% Karyawan : 70% Al-Kahfi)</span>
+          </h3>
+          <p className="text-xs text-blue-100 mt-0.5">
+            Periode: <strong>{periodLabel}</strong> • Transaksi ritel (oli, cairan, dll.) otomatis dipotong HPP terlebih dahulu sebelum profit dibagi 30/70.
+          </p>
+        </div>
+        <span className="text-[11px] font-black px-3 py-1 rounded-full bg-yellow-400 text-[#012B89] shrink-0 whitespace-nowrap self-start sm:self-auto">
+          Auto 19:00+ Split
+        </span>
+      </div>
+
+      <div className="p-5 space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="text-xs font-bold text-slate-600">Omzet &ge; 19:00 ({totals.trxCount} Trx)</div>
+            <div className="text-xl font-black text-slate-900 mt-1">
+              Rp {totals.grossOmzet.toLocaleString("id-ID")}
+            </div>
+          </div>
+          <div className="p-4 rounded-xl bg-rose-50/70 border border-rose-200">
+            <div className="text-xs font-bold text-rose-800">Potongan HPP Ritel</div>
+            <div className="text-xl font-black text-rose-700 mt-1">
+              - Rp {totals.retailHpp.toLocaleString("id-ID")}
+            </div>
+          </div>
+          <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-300">
+            <div className="text-xs font-bold text-emerald-900">Bagian Karyawan (30%)</div>
+            <div className="text-xl font-black text-emerald-700 mt-1">
+              Rp {totals.employeeShare30.toLocaleString("id-ID")}
+            </div>
+          </div>
+          <div className="p-4 rounded-xl bg-blue-50/80 border border-blue-300">
+            <div className="text-xs font-bold text-blue-900">Bagian Al-Kahfi (70%)</div>
+            <div className="text-xl font-black text-[#012B89] mt-1">
+              Rp {totals.alkahfiShare70.toLocaleString("id-ID")}
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto border border-gray-200 rounded-xl">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="bg-gray-100 text-gray-800 text-xs uppercase font-extrabold border-b">
+                <th className="px-4 py-3 whitespace-nowrap">Outlet</th>
+                <th className="px-4 py-3 text-center whitespace-nowrap">Trx &ge; 19:00</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap">Omzet Kotor</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap">HPP Ritel</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap">Profit Dibagi</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap text-emerald-800">30% Karyawan</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap text-blue-900">70% Al-Kahfi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {byBranch.map((row) => (
+                <tr key={row.branchName} className="hover:bg-slate-50">
+                  <td className="px-4 py-3 font-extrabold text-gray-900 whitespace-nowrap">{row.branchName}</td>
+                  <td className="px-4 py-3 text-center font-bold text-gray-700 whitespace-nowrap">{row.trxCount}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-gray-800 whitespace-nowrap">
+                    Rp {row.grossOmzet.toLocaleString("id-ID")}
+                  </td>
+                  <td className="px-4 py-3 text-right font-semibold text-rose-600 whitespace-nowrap">
+                    Rp {row.retailHpp.toLocaleString("id-ID")}
+                  </td>
+                  <td className="px-4 py-3 text-right font-bold text-gray-900 whitespace-nowrap">
+                    Rp {row.shareableProfit.toLocaleString("id-ID")}
+                  </td>
+                  <td className="px-4 py-3 text-right font-black text-emerald-700 whitespace-nowrap">
+                    Rp {row.employeeShare30.toLocaleString("id-ID")}
+                  </td>
+                  <td className="px-4 py-3 text-right font-black text-[#012B89] whitespace-nowrap">
+                    Rp {row.alkahfiShare70.toLocaleString("id-ID")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

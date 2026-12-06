@@ -61,6 +61,7 @@ import { supabase } from "@/lib/supabase";
 import {
   AttendanceMatrixCard,
   IncentiveSystemCard,
+  NightShiftProfitShareCard,
   PendapatanVsOperasionalCard,
   ThreeMonthComparisonCard,
 } from "@/components/OwnerOperationalModules";
@@ -2196,6 +2197,14 @@ export default function OwnerDashboard() {
               {/* SISTEM INCENTIVE RESMI AL-KAHFI (OTOMATIS) */}
               <IncentiveSystemCard rawTransactions={rawTransactions} branches={branchStats} />
 
+              {/* BAGI HASIL JAM 19.00 - TUTUP (30% KARYAWAN / 70% AL-KAHFI, RITEL POTONG HPP) */}
+              <NightShiftProfitShareCard
+                transactions={periodTrx}
+                products={products}
+                branches={displayedBranches}
+                periodLabel={getPeriodLabel(selectedPeriod)}
+              />
+
               {/* MATRIKS ABSENSI OPERATOR OTOMATIS (TGL 1-31) */}
               <AttendanceMatrixCard
                 operators={operators}
@@ -3235,6 +3244,14 @@ export default function OwnerDashboard() {
                     </div>
                   </div>
                </div>
+
+               {/* Bagi Hasil Jam 19.00 - Tutup (30% Karyawan / 70% Al-Kahfi, Ritel Potong HPP) */}
+               <NightShiftProfitShareCard
+                 transactions={periodTrx}
+                 products={products}
+                 branches={displayedBranches}
+                 periodLabel={getPeriodLabel(selectedPeriod)}
+               />
 
                {/* Rekapitulasi Pendapatan vs Biaya Operasional & Infaq 2,5% */}
                <PendapatanVsOperasionalCard

@@ -195,3 +195,132 @@ export function calculateFinancialSummary(grossRevenue: number, expenses: Operat
     netProfit,
   };
 }
+
+export interface NightShiftBranchShare {
+  branchName: string;
+  trxCount: number;
+  grossOmzet: number;
+  retailHpp: number;
+  shareableProfit: number;
+  employeeShare30: number;
+  alkahfiShare70: number;
+}
+
+export function calculateNightShiftProfitShare(
+  transactions: any[],
+  products: any[],
+  branches: { name: string }[]
+) {
+  const matchBranch = (a: string, b: string) => {
+    const la = (a || "").toLowerCase();
+    const lb = (b || "").toLowerCase();
+    if (la === lb) return true;
+    if (lb.includes("prima") && la.includes("prima")) return true;
+    if (lb.includes("regen") && la.includes("regen")) return true;
+    if (lb.includes("melast") && la.includes("melast")) return true;
+    if (lb.includes("buwek") && la.includes("buwek")) return true;
+    return false;
+  };
+
+  const nightTrx = transactions.filter((t) => {
+    if (t.payment_status !== "COMPLETED") return false;
+    const d = new Date(t.created_at);
+    return !isNaN(d.getTime()) && d.getHours() >= 19;
+  });
+
+  const computeTrxFinancials = (trx: any) => {
+    const trxTotal = Number(trx.total_amount) || 0;
+    let items: any[] = [];
+    if (Array.isArray(trx.items)) {
+      items = trx.items;
+    } else if (typeof trx.items === "string") {
+      try {
+        const parsed = JSON.parse(trx.items);
+        if (Array.isArray(parsed)) items = parsed;
+      } catch {}
+    }
+
+    if (items.length === 0) {
+      return { gross: trxTotal, hpp: 0, profit: trxTotal };
+    }
+
+    let sumHpp = 0;
+    let sumItemRevenue = 0;
+    for (const item of items) {
+      const qty = Number(item.qty) || 1;
+      const price = Number(item.harga ?? item.price) || 0;
+      sumItemRevenue += price * qty;
+
+      const matched = products.find(
+        (p) =>
+          String(p.id) === String(item.id) ||
+          (p.name && item.name && p.name.toLowerCase() === String(item.name).toLowerCase())
+      );
+      const cat = String(item.category || matched?.category || "").toLowerCase();
+      const itemName = String(item.name || "").toLowerCase();
+      const isRetail =
+        cat === "ritel" ||
+        cat === "retail" ||
+        itemName.includes("oli") ||
+        itemName.includes("cairan") ||
+        itemName.includes("pentil");
+
+      if (isRetail) {
+        const unitHpp = Number(item.hpp ?? matched?.hpp) || 0;
+        sumHpp += unitHpp * qty;
+      }
+    }
+
+    const effectiveGross = trxTotal > 0 ? trxTotal : sumItemRevenue;
+    const profit = Math.max(0, effectiveGross - sumHpp);
+    return { gross: effectiveGross, hpp: sumHpp, profit };
+  };
+
+  const byBranch: NightShiftBranchShare[] = branches.map((b) => {
+    const branchTrx = nightTrx.filter((t) => matchBranch(t.branch_id || t.branch, b.name));
+    let grossOmzet = 0;
+    let retailHpp = 0;
+    let shareableProfit = 0;
+
+    for (const trx of branchTrx) {
+      const f = computeTrxFinancials(trx);
+      grossOmzet += f.gross;
+      retailHpp += f.hpp;
+      shareableProfit += f.profit;
+    }
+
+    const employeeShare30 = Math.round(shareableProfit * 0.3);
+    const alkahfiShare70 = shareableProfit - employeeShare30;
+
+    return {
+      branchName: b.name,
+      trxCount: branchTrx.length,
+      grossOmzet,
+      retailHpp,
+      shareableProfit,
+      employeeShare30,
+      alkahfiShare70,
+    };
+  });
+
+  const totals = byBranch.reduce(
+    (acc, r) => ({
+      trxCount: acc.trxCount + r.trxCount,
+      grossOmzet: acc.grossOmzet + r.grossOmzet,
+      retailHpp: acc.retailHpp + r.retailHpp,
+      shareableProfit: acc.shareableProfit + r.shareableProfit,
+      employeeShare30: acc.employeeShare30 + r.employeeShare30,
+      alkahfiShare70: acc.alkahfiShare70 + r.alkahfiShare70,
+    }),
+    {
+      trxCount: 0,
+      grossOmzet: 0,
+      retailHpp: 0,
+      shareableProfit: 0,
+      employeeShare30: 0,
+      alkahfiShare70: 0,
+    }
+  );
+
+  return { byBranch, totals };
+}
