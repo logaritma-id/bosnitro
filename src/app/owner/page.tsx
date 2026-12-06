@@ -58,6 +58,12 @@ import {
   KPISettings 
 } from "../../lib/localDb";
 import { supabase } from "@/lib/supabase";
+import {
+  AttendanceMatrixCard,
+  IncentiveSystemCard,
+  PendapatanVsOperasionalCard,
+  ThreeMonthComparisonCard,
+} from "@/components/OwnerOperationalModules";
 
 type PeriodType = "today" | "yesterday" | "7days" | "month" | "year" | "1year" | "2years" | "3years" | "4years" | "5years";
 
@@ -1684,6 +1690,9 @@ export default function OwnerDashboard() {
                 </div>
 
               </div>
+
+              {/* Perbandingan Transaksi Per Hari vs 3 Bulan Ke Belakang (Daily Report #5) */}
+              <ThreeMonthComparisonCard rawTransactions={rawTransactions} branches={branchStats} />
             </div>
           )}
 
@@ -2176,6 +2185,7 @@ export default function OwnerDashboard() {
                   </tbody>
                 </table>
               </div>
+
             </div>
           )}
 
@@ -2183,6 +2193,17 @@ export default function OwnerDashboard() {
           {/* TAB 4: KARYAWAN & SHIFT */}
           {activeTab === "karyawan" && (
             <div className="space-y-6">
+              {/* SISTEM INCENTIVE RESMI AL-KAHFI (OTOMATIS) */}
+              <IncentiveSystemCard rawTransactions={rawTransactions} branches={branchStats} />
+
+              {/* MATRIKS ABSENSI OPERATOR OTOMATIS (TGL 1-31) */}
+              <AttendanceMatrixCard
+                operators={operators}
+                attendanceLogs={rawTransactions
+                  .filter((t) => t.payment_status === "SYSTEM_ATTENDANCE")
+                  .map((t) => ({ operator: t.operator_name || "", createdAt: t.created_at }))}
+              />
+
               {/* SISTEM EVALUASI KINERJA & SKEMA KOMISI KARYAWAN (KPI OTOMATIS) */}
               <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
                 <div className="p-5 border-b bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-900 text-white flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -2967,6 +2988,7 @@ export default function OwnerDashboard() {
                     </tbody>
                   </table>
                </div>
+
             </div>
           )}
 
@@ -3107,6 +3129,7 @@ export default function OwnerDashboard() {
                    </tbody>
                  </table>
                </div>
+
             </div>
           )}
 
@@ -3212,6 +3235,12 @@ export default function OwnerDashboard() {
                     </div>
                   </div>
                </div>
+
+               {/* Rekapitulasi Pendapatan vs Biaya Operasional & Infaq 2,5% */}
+               <PendapatanVsOperasionalCard
+                 grossRevenue={stats.omzet}
+                 periodLabel={getPeriodLabel(selectedPeriod)}
+               />
 
                {/* Tabel Riwayat Transaksi Penjualan Lengkap */}
                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
@@ -3351,6 +3380,7 @@ export default function OwnerDashboard() {
                     </table>
                   </div>
                </div>
+
             </div>
           )}
 
@@ -3755,6 +3785,7 @@ export default function OwnerDashboard() {
                   </div>
                 </div>
               </div>
+
             </div>
           )}
 
