@@ -6,7 +6,7 @@ import { uploadSnapshot } from "@/lib/cloudinary";
 import { printReceipt, connectPrinter, activePrinterDevice } from "@/lib/print";
 import { Camera, Printer, ShoppingCart, Info, ScanLine, User, MapPin, Wifi, Bluetooth, Plus, Minus, Trash2, XCircle, RefreshCcw, Video, ChevronLeft, ChevronRight, Wrench, CheckCircle, Lock, Unlock, LogOut } from "lucide-react";
 
-import { getProducts, saveProducts, getOperators, saveOperators, ensureOfficialOperators, getBranches, saveBranches, getCustomers, saveCustomers } from "@/lib/localDb";
+import { getProducts, saveProducts, ensureOfficialProducts, getOperators, saveOperators, ensureOfficialOperators, getBranches, saveBranches, getCustomers, saveCustomers } from "@/lib/localDb";
 
 type Product = {
   id: string | number;
@@ -41,6 +41,7 @@ export default function KasirPage() {
   const [startingPsi, setStartingPsi] = useState<number>(0);
   const [endingPsi, setEndingPsi] = useState<number>(0);
   const [shiftStats, setShiftStats] = useState({ cash: 0, qris: 0, trxCount: 0 });
+  const [cekBocorCount, setCekBocorCount] = useState<number>(0);
   
   // States
   const [checkoutStep, setCheckoutStep] = useState<"cart" | "payment">("cart");
@@ -123,8 +124,25 @@ export default function KasirPage() {
           .select('*')
           .order('id', { ascending: true });
         if (data && !error && data.length > 0) {
-          setProducts(data as any);
-          saveProducts(data);
+          const { products: ensured, changed } = ensureOfficialProducts(data);
+          setProducts(ensured as any);
+          saveProducts(ensured);
+          if (changed) {
+            const cekItem = ensured.find((p: any) => p.barcode === 'NITRO-CEK-01');
+            if (cekItem) {
+              try {
+                await supabase.from('products').insert({
+                  name: cekItem.name,
+                  harga: cekItem.harga,
+                  hpp: cekItem.hpp,
+                  stok: cekItem.stok,
+                  img: cekItem.img,
+                  category: cekItem.category,
+                  barcode: cekItem.barcode
+                });
+              } catch {}
+            }
+          }
         }
       } catch (e) {
         // fallback ke localStorage sudah di-set di atas
@@ -519,9 +537,15 @@ export default function KasirPage() {
     setAppState("login");
     setOperator(null);
     setShiftStats({ cash: 0, qris: 0, trxCount: 0 });
+    setCekBocorCount(0);
     setStartingCash(0);
     setActualEndingCash(0);
   };
+
+  const isCekBocorItem = (item: { name?: string; barcode?: string }) =>
+    item.barcode === 'NITRO-CEK-01' || (item.name || '').toLowerCase().includes('cek bocor');
+
+  const isCekBocorCart = cart.some(isCekBocorItem);
 
   const handleStartPengerjaan = async () => {
     if (cart.length === 0) return;
@@ -529,7 +553,16 @@ export default function KasirPage() {
     
     try {
       let snapshotUrl = "";
-      // Kamera dibypass agar pengiriman perintah ke ESP32 IoT 100% instan tanpa loading
+      // Untuk transaksi Cek Bocor (Rp 0), ambil foto bukti kamera sebagai audit anti-fraud
+      if (isCekBocorCart) {
+        try {
+          const dataUrl = await capturePhoto();
+          if (dataUrl) {
+            const uploaded = await uploadSnapshot(dataUrl);
+            if (uploaded) snapshotUrl = uploaded;
+          }
+        } catch {}
+      }
       setLastSnapshotUrl(snapshotUrl);
 
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -591,11 +624,46 @@ export default function KasirPage() {
     }
   };
 
+  const handleUpgradeCekBocorToTambal = async (jenis: "motor" | "mobil") => {
+    const targetName = jenis === "mobil" ? "tambal ban mobil" : "tambal ban motor";
+    const tambalProduct =
+      products.find((p) => p.name.toLowerCase().includes(targetName)) ||
+      products.find((p) => p.name.toLowerCase().includes("tambal")) || {
+        id: jenis === "mobil" ? 6 : 3,
+        name: jenis === "mobil" ? "Tambal Ban Mobil" : "Tambal Ban Motor",
+        harga: jenis === "mobil" ? 25000 : 15000,
+        category: "nitrogen",
+        barcode: jenis === "mobil" ? "NITRO-MBL-03" : "NITRO-MTR-03"
+      };
+
+    const nextCart = cart.map((item) =>
+      isCekBocorItem(item) ? { ...tambalProduct, qty: item.qty } : item
+    );
+    const nextTotal = nextCart.reduce((sum, item) => sum + (item.harga || 0) * item.qty, 0);
+    setCart(nextCart);
+    setCashReceived(0);
+
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      if (supabaseUrl && supabaseUrl !== 'https://mock.supabase.co' && pendingTrxId && pendingTrxId !== "demo-trx-id") {
+        await supabase
+          .from('transactions')
+          .update({ total_amount: nextTotal })
+          .eq('id', pendingTrxId);
+      }
+    } catch (err) {
+      console.warn("Gagal update nominal upgrade tambal ban:", err);
+    }
+  };
+
   const handleSelesaikanPembayaran = async () => {
-    if (paymentMethod === "CASH" && cashReceived < totalAmount) {
+    if (totalAmount > 0 && paymentMethod === "CASH" && cashReceived < totalAmount) {
       alert("Uang diterima kurang dari total belanja!");
       return;
     }
+
+    const isGratisCekBocor = totalAmount === 0 && isCekBocorCart;
+    const finalPaymentMethod = isGratisCekBocor ? 'CEK_BOCOR_GRATIS' : paymentMethod;
 
     setIsProcessing(true);
     try {
@@ -604,8 +672,9 @@ export default function KasirPage() {
         const { error: updateError } = await supabase
           .from('transactions')
           .update({
-             payment_method: paymentMethod,
-             payment_status: 'COMPLETED'
+             payment_method: finalPaymentMethod,
+             payment_status: 'COMPLETED',
+             total_amount: totalAmount
           })
           .eq('id', pendingTrxId);
           
@@ -637,9 +706,60 @@ export default function KasirPage() {
       setShiftStats(prev => ({
         ...prev,
         trxCount: prev.trxCount + 1,
-        cash: paymentMethod === "CASH" ? prev.cash + totalAmount : prev.cash,
-        qris: paymentMethod === "QRIS" ? prev.qris + totalAmount : prev.qris
+        cash: !isGratisCekBocor && paymentMethod === "CASH" ? prev.cash + totalAmount : prev.cash,
+        qris: !isGratisCekBocor && paymentMethod === "QRIS" ? prev.qris + totalAmount : prev.qris
       }));
+
+      // Audit Anti-Fraud Cek Bocor (Rp 0): jika > 3 kali per shift, kirim alert ke Owner & Telegram
+      if (isGratisCekBocor) {
+        const nextCekCount = cekBocorCount + 1;
+        setCekBocorCount(nextCekCount);
+        if (nextCekCount >= 4) {
+          const branchTarget = branchName || "Graha Prima";
+          const cashierTarget = operator?.name || "Kasir Utama";
+          const alertDesc = `Operator ${cashierTarget} mencatat ${nextCekCount}x Cek Bocor Gratis (Rp 0) dalam 1 shift di ${branchTarget}. Mohon cek CCTV.`;
+          const alertTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+          try {
+            if (supabaseUrl && supabaseUrl !== 'https://mock.supabase.co') {
+              await supabase.from('transactions').insert({
+                total_amount: 0,
+                payment_status: 'FRAUD_ALERT',
+                payment_method: JSON.stringify({
+                  title: `Frekuensi Cek Bocor Tinggi (${nextCekCount}x / Shift)`,
+                  cashier: cashierTarget,
+                  branch: branchTarget,
+                  time: alertTime,
+                  description: alertDesc
+                }),
+                snapshot_url: lastSnapshotUrl || null,
+                branch_id: branchTarget
+              });
+            }
+            const ch = new BroadcastChannel('pos_demo_channel');
+            ch.postMessage({
+              type: 'FRAUD_ALERT',
+              payload: {
+                title: `Frekuensi Cek Bocor Tinggi (${nextCekCount}x / Shift)`,
+                branch: branchTarget,
+                cashier: cashierTarget,
+                description: alertDesc,
+                time: alertTime
+              }
+            });
+            ch.close();
+          } catch {}
+          fetch('/api/audit-alert', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: `Frekuensi Cek Bocor Tinggi (${nextCekCount}x / Shift)`,
+              branch: branchTarget,
+              cashier: cashierTarget,
+              description: alertDesc
+            })
+          }).catch(() => {});
+        }
+      }
 
       // --- Broadcast Event for Realtime Demo to Owner Dashboard ---
       const activeSnapUrl = lastSnapshotUrl || "https://res.cloudinary.com/y1dqh5nu/image/upload/v1791868734/u9ymxjvra7vqh4psuumu.jpg";
@@ -1120,6 +1240,8 @@ export default function KasirPage() {
                           const cat = (p.category || '').toLowerCase();
                           const vTag = ((p as any).vehicle || '').toLowerCase();
 
+                          if (p.barcode === 'NITRO-CEK-01' || name.includes('cek bocor')) return true;
+
                           if (vehicleType === 'motor') {
                             if (vTag === 'motor') return true;
                             if (vTag === 'mobil') return false;
@@ -1440,11 +1562,42 @@ export default function KasirPage() {
               )}
             </div>
             
+            {/* Panel Khusus Cek Bocor (Rp 0) - Bisa langsung Upgrade ke Tambal Ban jika ternyata bocor */}
+            {isCekBocorCart && (
+              <div className="w-full bg-sky-50 border border-sky-200 rounded-2xl p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-sky-900 uppercase tracking-wide">Hasil Cek Kebocoran Ban</span>
+                  <span className="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">Audit PSI Aktif</span>
+                </div>
+                <p className="text-[11px] text-sky-800 font-medium leading-snug">
+                  Jika ban <b>beneran bocor</b>, klik tombol upgrade di bawah. Jika <b>tidak bocor</b>, langsung selesaikan sebagai Cek Gratis (Rp 0).
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleUpgradeCekBocorToTambal("motor")}
+                    className="py-2 px-2.5 bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+                  >
+                    Bocor → Tambal Motor
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUpgradeCekBocorToTambal("mobil")}
+                    className="py-2 px-2.5 bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+                  >
+                    Bocor → Tambal Mobil
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Payment Collection Form */}
             <div className="w-full bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-4">
               <div className="flex justify-between items-center mb-1">
                 <span className="text-sm font-bold text-gray-700 uppercase">Tagihan Pelanggan</span>
-                <span className="text-2xl font-black text-blue-600">Rp {totalAmount.toLocaleString('id-ID')}</span>
+                <span className="text-2xl font-black text-blue-600">
+                  {totalAmount === 0 && isCekBocorCart ? "Rp 0 (Gratis)" : `Rp ${totalAmount.toLocaleString('id-ID')}`}
+                </span>
               </div>
               
               {/* Input Plat Nomor Pelanggan (Loyalti Poin) */}
@@ -1514,7 +1667,7 @@ export default function KasirPage() {
             
             <button 
               onClick={handleSelesaikanPembayaran} 
-              disabled={isProcessing || (paymentMethod === "CASH" && cashReceived < totalAmount)} 
+              disabled={isProcessing || (totalAmount > 0 && paymentMethod === "CASH" && cashReceived < totalAmount)} 
               className="w-full py-4 bg-gray-900 hover:bg-black text-white rounded-2xl font-black text-lg shadow-xl shadow-gray-900/20 transition-all flex justify-center items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isProcessing ? (
@@ -1522,7 +1675,7 @@ export default function KasirPage() {
               ) : (
                 <>
                   <Printer size={20} />
-                  <span>LUNASI & CETAK STRUK</span>
+                  <span>{totalAmount === 0 && isCekBocorCart ? "SELESAI (CEK BOCOR GRATIS Rp 0)" : "LUNASI & CETAK STRUK"}</span>
                 </>
               )}
             </button>

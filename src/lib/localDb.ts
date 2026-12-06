@@ -23,7 +23,26 @@ export const DEFAULT_PRODUCTS = [
   // Ritel & Aksesoris
   { id: 7, name: "Ganti Oli Mesin", harga: 50000, hpp: 35000, stok: 12, img: "https://placehold.co/100x100/1e293b/ffffff?text=Oli", category: "ritel", barcode: "8992761123456" },
   { id: 8, name: "Cairan Tubles", harga: 35000, hpp: 20000, stok: 2, img: "https://placehold.co/100x100/1e293b/ffffff?text=Tubles", category: "ritel", barcode: "8992761654321" },
+
+  // Layanan Khusus Cek Bocor (Gratis / Rp 0 - Audit PSI & Anti-Fraud)
+  { id: 9, name: "Cek Bocor / Tes Nitrogen", harga: 0, hpp: 150, stok: 999, img: "https://placehold.co/100x100/0f172a/38bdf8?text=Cek+Bocor", category: "nitrogen", barcode: "NITRO-CEK-01" },
 ];
+
+export function ensureOfficialProducts(products: any[]): { products: any[]; changed: boolean } {
+  if (!Array.isArray(products) || products.length === 0) {
+    return { products: DEFAULT_PRODUCTS, changed: true };
+  }
+  const hasCekBocor = products.some(
+    (p) =>
+      p?.barcode === "NITRO-CEK-01" ||
+      String(p?.name || "").toLowerCase().includes("cek bocor")
+  );
+  if (hasCekBocor) return { products, changed: false };
+  const cekBocorDefault = DEFAULT_PRODUCTS.find((p) => p.barcode === "NITRO-CEK-01")!;
+  const maxId = products.reduce((m, p) => Math.max(m, Number(p?.id) || 0), 0);
+  const inserted = { ...cekBocorDefault, id: Math.max(9, maxId + 1) };
+  return { products: [...products, inserted], changed: true };
+}
 
 export function ensureOfficialOperators(ops: any[]): any[] {
   if (!Array.isArray(ops) || ops.length === 0) return DEFAULT_OPERATORS;
@@ -84,13 +103,18 @@ export function getProducts() {
   if (!data) return DEFAULT_PRODUCTS;
   try {
     const parsed = JSON.parse(data);
-    return parsed.map((p: any) => {
+    const normalized = parsed.map((p: any) => {
       if (!p.barcode) {
         const def = DEFAULT_PRODUCTS.find(dp => dp.id === p.id || dp.name === p.name);
         if (def?.barcode) return { ...p, barcode: def.barcode };
       }
       return p;
     });
+    const { products: ensured, changed } = ensureOfficialProducts(normalized);
+    if (changed) {
+      localStorage.setItem("pos_products", JSON.stringify(ensured));
+    }
+    return ensured;
   } catch {
     return DEFAULT_PRODUCTS;
   }

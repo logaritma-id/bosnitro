@@ -46,6 +46,7 @@ import {
 import { 
   getProducts, 
   saveProducts, 
+  ensureOfficialProducts,
   getOperators, 
   saveOperators, 
   ensureOfficialOperators,
@@ -511,8 +512,25 @@ export default function OwnerDashboard() {
           .select('*')
           .order('id', { ascending: true });
         if (data && !error && data.length > 0) {
-          setProducts(data);
-          saveProducts(data); // sync ke localStorage sebagai cache
+          const { products: ensured, changed } = ensureOfficialProducts(data);
+          setProducts(ensured);
+          saveProducts(ensured); // sync ke localStorage sebagai cache
+          if (changed) {
+            const cekItem = ensured.find((p: any) => p.barcode === 'NITRO-CEK-01');
+            if (cekItem) {
+              try {
+                await supabase.from('products').insert({
+                  name: cekItem.name,
+                  harga: cekItem.harga,
+                  hpp: cekItem.hpp,
+                  stok: cekItem.stok,
+                  img: cekItem.img,
+                  category: cekItem.category,
+                  barcode: cekItem.barcode
+                });
+              } catch {}
+            }
+          }
         }
       } catch (e) {
         // fallback ke localStorage sudah di-set di atas
@@ -1298,6 +1316,8 @@ export default function OwnerDashboard() {
   };
 
 
+  const cekBocorTrxList = periodSales.filter(t => t.payment_method === 'CEK_BOCOR_GRATIS');
+
   const filteredAuditSnapshots = displayedSnapshots.filter(s => 
     !auditSearch || 
     (s.id && s.id.toLowerCase().includes(auditSearch.toLowerCase())) ||
@@ -1706,6 +1726,31 @@ export default function OwnerDashboard() {
           {/* TAB 2: AUDIT & FRAUD */}
           {activeTab === "audit" && (
             <div className="space-y-6">
+              {/* Audit Pemakaian Nitrogen Cek Bocor (Rp 0) */}
+              <div className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${cekBocorTrxList.length > 3 ? 'bg-amber-50 border-amber-300' : 'bg-sky-50 border-sky-200'}`}>
+                <div>
+                  <div className="flex items-center space-x-2">
+                    <span className={`text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-full ${cekBocorTrxList.length > 3 ? 'bg-amber-200 text-amber-900' : 'bg-sky-200 text-sky-900'}`}>
+                      Audit Cek Bocor (Rp 0)
+                    </span>
+                    <span className="text-sm font-black text-slate-900">
+                      {cekBocorTrxList.length}x Tes Nitrogen Gratis
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-700 mt-1">
+                    Pemakaian nitrogen untuk cek kebocoran ban tercatat sah di audit PSI. Batas wajar: 3x per shift; jika &ge; 4x otomatis mengirim alert Telegram &amp; masuk Log Fraud.
+                  </p>
+                </div>
+                {cekBocorTrxList.length > 3 && (
+                  <button
+                    onClick={() => setAuditView("fraud")}
+                    className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shrink-0 cursor-pointer"
+                  >
+                    Periksa Log Alert ({filteredAuditFraud.length})
+                  </button>
+                )}
+              </div>
+
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-xl border shadow-sm">
                 <div className="flex items-center space-x-2 text-gray-500 flex-1 w-full sm:w-auto">
                   <Search size={20} />
