@@ -48,6 +48,7 @@ import {
   saveProducts, 
   getOperators, 
   saveOperators, 
+  ensureOfficialOperators,
   getBranches, 
   saveBranches, 
   getCustomers, 
@@ -474,9 +475,14 @@ export default function OwnerDashboard() {
           const opsRow = data.find((r: any) => r.payment_status === 'SYSTEM_CONFIG_OPERATORS');
           if (opsRow && opsRow.snapshot_url) {
             try {
-              const ops = JSON.parse(opsRow.snapshot_url);
+              const rawOps = JSON.parse(opsRow.snapshot_url);
+              const ops = ensureOfficialOperators(rawOps);
               setOperators(ops);
-              localStorage.setItem("pos_operators", JSON.stringify(ops));
+              if (ops !== rawOps) {
+                saveOperators(ops);
+              } else {
+                localStorage.setItem("pos_operators", JSON.stringify(ops));
+              }
             } catch {}
           }
           const branchRow = data.find((r: any) => r.payment_status === 'SYSTEM_CONFIG_BRANCHES');

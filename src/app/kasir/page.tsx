@@ -6,7 +6,7 @@ import { uploadSnapshot } from "@/lib/cloudinary";
 import { printReceipt, connectPrinter, activePrinterDevice } from "@/lib/print";
 import { Camera, Printer, ShoppingCart, Info, ScanLine, User, MapPin, Wifi, Bluetooth, Plus, Minus, Trash2, XCircle, RefreshCcw, Video, ChevronLeft, ChevronRight, Wrench, CheckCircle, Lock, Unlock, LogOut } from "lucide-react";
 
-import { getProducts, saveProducts, getOperators, saveOperators, getBranches, saveBranches, getCustomers, saveCustomers } from "@/lib/localDb";
+import { getProducts, saveProducts, getOperators, saveOperators, ensureOfficialOperators, getBranches, saveBranches, getCustomers, saveCustomers } from "@/lib/localDb";
 
 type Product = {
   id: string | number;
@@ -88,8 +88,8 @@ export default function KasirPage() {
           const opsRow = data.find((r: any) => r.payment_status === 'SYSTEM_CONFIG_OPERATORS');
           if (opsRow && opsRow.snapshot_url) {
             try {
-              const ops = JSON.parse(opsRow.snapshot_url);
-              saveOperators(ops);
+              const ops = ensureOfficialOperators(JSON.parse(opsRow.snapshot_url));
+              localStorage.setItem("pos_operators", JSON.stringify(ops));
               setOperatorsList(ops);
               if (ops.length > 0) {
                 setSelectedOperatorId(String(ops[0].id));

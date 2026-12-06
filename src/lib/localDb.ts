@@ -25,13 +25,21 @@ export const DEFAULT_PRODUCTS = [
   { id: 8, name: "Cairan Tubles", harga: 35000, hpp: 20000, stok: 2, img: "https://placehold.co/100x100/1e293b/ffffff?text=Tubles", category: "ritel", barcode: "8992761654321" },
 ];
 
+export function ensureOfficialOperators(ops: any[]): any[] {
+  if (!Array.isArray(ops) || ops.length === 0) return DEFAULT_OPERATORS;
+  const isLegacyDemoOnly =
+    ops.length === 1 && String(ops[0]?.name || "").toLowerCase() === "baim";
+  if (isLegacyDemoOnly) return DEFAULT_OPERATORS;
+  return ops;
+}
+
 export function getOperators() {
   if (typeof window === "undefined") return DEFAULT_OPERATORS;
   const data = localStorage.getItem("pos_operators");
   if (!data) return DEFAULT_OPERATORS;
   try {
-    const list = JSON.parse(data);
-    return list.map((op: any) => {
+    const parsed = ensureOfficialOperators(JSON.parse(data));
+    return parsed.map((op: any) => {
       const isSpv = op.role === 'Supervisor' || (op.name && (op.name.toLowerCase().includes('spv') || op.name.toLowerCase().includes('supervisor')));
       return {
         ...op,
