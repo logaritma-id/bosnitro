@@ -1,7 +1,12 @@
 import { supabase } from "./supabase";
 
 export const DEFAULT_OPERATORS = [
-  { id: 1, name: "Baim", pin: "1234", branch: "Graha Prima", role: "Operator", baseCommissionRate: 5 }
+  { id: 1, name: "M. Iqbal Fadillah", pin: "1234", branch: "Regency", role: "Operator", baseCommissionRate: 5 },
+  { id: 2, name: "Eko Kustiawan", pin: "1234", branch: "Graha Prima", role: "Operator", baseCommissionRate: 5 },
+  { id: 3, name: "Ega Seftia R.", pin: "1234", branch: "Graha Melasty", role: "Operator", baseCommissionRate: 5 },
+  { id: 4, name: "Damar Alfarizi", pin: "1234", branch: "Buwek", role: "Operator", baseCommissionRate: 5 },
+  { id: 5, name: "Pardi Pandhowo", pin: "1234", branch: "Graha Prima", role: "Operator", baseCommissionRate: 5 },
+  { id: 6, name: "M. Farhan Bagaskara", pin: "1234", branch: "Graha Prima", role: "Supervisor", baseCommissionRate: 3 },
 ];
 
 export const DEFAULT_PRODUCTS = [

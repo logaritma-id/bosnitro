@@ -29,10 +29,17 @@ export default function KasirPage() {
   
   // Auth & Shift States
   const [appState, setAppState] = useState<"login" | "open_shift" | "pos" | "close_shift">("login");
-  const [operator, setOperator] = useState<{name: string, id: string} | null>(null);
+  const [operator, setOperator] = useState<{name: string, id: string, role?: string} | null>(null);
+  const [operatorsList, setOperatorsList] = useState<any[]>([]);
+  const [branchesList, setBranchesList] = useState<any[]>([]);
+  const [selectedOperatorId, setSelectedOperatorId] = useState<string>("");
+  const [selectedRollingBranch, setSelectedRollingBranch] = useState<string>("");
+  const [shiftRole, setShiftRole] = useState<"Operator" | "Operator Pengganti (Rolling)" | "Supervisor">("Operator");
   const [pinInput, setPinInput] = useState("");
   const [startingCash, setStartingCash] = useState(0);
   const [actualEndingCash, setActualEndingCash] = useState(0);
+  const [startingPsi, setStartingPsi] = useState<number>(0);
+  const [endingPsi, setEndingPsi] = useState<number>(0);
   const [shiftStats, setShiftStats] = useState({ cash: 0, qris: 0, trxCount: 0 });
   
   // States
@@ -55,9 +62,17 @@ export default function KasirPage() {
 
   useEffect(() => {
     setProducts(getProducts());
+    const initOps = getOperators();
+    setOperatorsList(initOps);
+    if (initOps.length > 0) {
+      setSelectedOperatorId(String(initOps[0].id));
+      setShiftRole(initOps[0].role === "Supervisor" ? "Supervisor" : "Operator");
+    }
     const savedBranches = getBranches();
+    setBranchesList(savedBranches);
     if (savedBranches && savedBranches.length > 0) {
       setBranchName(savedBranches[0].name);
+      setSelectedRollingBranch(savedBranches[0].name);
     }
 
     // Load konfigurasi cabang & karyawan dari Supabase (sinkron lintas browser / device)
@@ -75,6 +90,10 @@ export default function KasirPage() {
             try {
               const ops = JSON.parse(opsRow.snapshot_url);
               saveOperators(ops);
+              setOperatorsList(ops);
+              if (ops.length > 0) {
+                setSelectedOperatorId(String(ops[0].id));
+              }
             } catch {}
           }
           const branchRow = data.find((r: any) => r.payment_status === 'SYSTEM_CONFIG_BRANCHES');
@@ -82,8 +101,10 @@ export default function KasirPage() {
             try {
               const brs = JSON.parse(branchRow.snapshot_url);
               saveBranches(brs);
+              setBranchesList(brs);
               if (brs && brs.length > 0) {
                 setBranchName(brs[0].name);
+                setSelectedRollingBranch(brs[0].name);
               }
             } catch {}
           }
@@ -341,8 +362,13 @@ export default function KasirPage() {
     e.preventDefault();
     setIsProcessing(true);
     const ops = getOperators();
-    const found = ops.find((op: any) => op.pin === pinInput);
+    const selectedOp = ops.find((op: any) => String(op.id) === selectedOperatorId);
+    const found = selectedOp
+      ? (selectedOp.pin === pinInput ? selectedOp : null)
+      : ops.find((op: any) => op.pin === pinInput);
+
     if (found) {
+      const targetBranch = selectedRollingBranch || found.branch || branchName || 'Graha Prima';
       // Capture attendance photo
       try {
         if (loginVideoRef.current) {
@@ -357,12 +383,11 @@ export default function KasirPage() {
             // Upload ke Cloudinary dan simpan ke Supabase sebagai data ATTENDANCE
             uploadSnapshot(dataUrl).then(async (photoUrl) => {
               if (photoUrl) {
-                const targetBranch = found.branch || branchName || 'Tambun 1';
                 try {
                   await supabase.from('transactions').insert({
                     total_amount: 0,
                     payment_status: 'ATTENDANCE',
-                    payment_method: `ABSEN:${found.name}`,
+                    payment_method: `ABSEN:${found.name} (${shiftRole})`,
                     snapshot_url: photoUrl,
                     branch_id: targetBranch
                   });
@@ -377,7 +402,7 @@ export default function KasirPage() {
                     type: 'ATTENDANCE',
                     payload: {
                       id: `ABS-${Math.floor(1000 + Math.random() * 9000)}`,
-                      cashier: found.name,
+                      cashier: `${found.name} (${shiftRole})`,
                       branch: targetBranch,
                       img: photoUrl,
                       url: photoUrl,
@@ -397,12 +422,12 @@ export default function KasirPage() {
         console.error("Gagal foto absensi:", err);
       }
       
-      setOperator({ id: found.id, name: found.name });
-      setBranchName(found.branch);
+      setOperator({ id: found.id, name: found.name, role: shiftRole });
+      setBranchName(targetBranch);
       setPinInput("");
       setAppState("open_shift");
     } else {
-      alert("PIN Salah! Coba lagi.");
+      alert("PIN Salah! Gunakan PIN standar (1234) atau cek pilihan operator.");
       setPinInput("");
     }
     setIsProcessing(false);
@@ -426,11 +451,15 @@ export default function KasirPage() {
       id: shiftIdStr,
       date: shiftDateStr,
       cashier: cashierName,
+      role: operator?.role || shiftRole,
       branch: branchTarget,
       modal: startingCash,
       system: systemEndingCash,
       physical: actualEndingCash,
-      selisih: selisih
+      selisih: selisih,
+      psiIn: startingPsi,
+      psiOut: endingPsi,
+      psiUsed: Math.max(0, startingPsi - endingPsi),
     };
 
     // 1. Simpan ke Supabase agar tersinkronisasi lintas perangkat (cross-device)
@@ -710,29 +739,85 @@ export default function KasirPage() {
 
   if (appState === "login") {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-        <div className="bg-white p-8 rounded-3xl shadow-xl w-full max-w-sm text-center">
-          <div className="w-24 h-24 rounded-full overflow-hidden mx-auto mb-6 border-4 border-blue-100 bg-gray-100 relative shadow-inner">
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4 touch-manipulation">
+        <div className="bg-white p-7 md:p-8 rounded-3xl shadow-xl w-full max-w-md text-center">
+          <div className="w-20 h-20 rounded-full overflow-hidden mx-auto mb-4 border-4 border-blue-100 bg-gray-100 relative shadow-inner">
             <video ref={loginVideoRef} className="object-cover w-full h-full transform scale-x-[-1]" autoPlay playsInline muted />
             <div className="absolute inset-0 flex items-center justify-center bg-black/10">
-              <Camera size={24} className="text-white drop-shadow-md opacity-80" />
+              <Camera size={22} className="text-white drop-shadow-md opacity-80" />
             </div>
           </div>
-          <h1 className="text-2xl font-black text-gray-800 mb-2">Login & Absensi</h1>
-          <p className="text-gray-700 mb-8 text-sm font-semibold">Wajah Anda akan difoto otomatis saat masuk.</p>
-          <form onSubmit={handleLogin} className="space-y-6">
-            <input
-              type="password"
-              inputMode="numeric"
-              maxLength={4}
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
-              className="w-full text-center text-4xl font-black tracking-[0.5em] p-4 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-blue-500 focus:ring-4 focus:ring-blue-100 outline-none transition-all text-gray-900"
-              placeholder="••••"
-              autoFocus
-            />
-            <button type="submit" disabled={pinInput.length < 4 || isProcessing} className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white font-bold rounded-2xl shadow-lg transition-all flex items-center justify-center space-x-2">
-              {isProcessing ? <span className="animate-pulse">Memverifikasi...</span> : <span>MASUK</span>}
+          <h1 className="text-2xl font-black text-gray-800 mb-1">Login &amp; Absensi Kasir</h1>
+          <p className="text-gray-600 mb-5 text-xs font-semibold">Wajah difoto otomatis. Pilih nama, lokasi tugas (rolling), dan PIN standar (1234).</p>
+          <form onSubmit={handleLogin} className="space-y-4 text-left">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Nama Operator / Petugas</label>
+              <select
+                value={selectedOperatorId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSelectedOperatorId(id);
+                  const op = operatorsList.find((o) => String(o.id) === id);
+                  if (op) {
+                    if (op.branch) setSelectedRollingBranch(op.branch);
+                    setShiftRole(op.role === "Supervisor" ? "Supervisor" : "Operator");
+                  }
+                }}
+                className="w-full px-3.5 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl font-bold text-sm text-gray-900 outline-none focus:border-blue-500 cursor-pointer"
+              >
+                {operatorsList.map((op) => (
+                  <option key={op.id} value={String(op.id)}>
+                    {op.name} ({op.role || "Operator"})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Cabang Tugas (Rolling)</label>
+                <select
+                  value={selectedRollingBranch}
+                  onChange={(e) => setSelectedRollingBranch(e.target.value)}
+                  className="w-full px-3 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl font-bold text-xs text-gray-900 outline-none focus:border-blue-500 cursor-pointer"
+                >
+                  {branchesList.map((b) => (
+                    <option key={b.name} value={b.name}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Role Shift</label>
+                <select
+                  value={shiftRole}
+                  onChange={(e) => setShiftRole(e.target.value as any)}
+                  className="w-full px-3 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl font-bold text-xs text-gray-900 outline-none focus:border-blue-500 cursor-pointer"
+                >
+                  <option value="Operator">Operator Tetap</option>
+                  <option value="Operator Pengganti (Rolling)">Operator Rolling</option>
+                  <option value="Supervisor">Supervisor</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1 text-center">PIN Kasir (Standar: 1234)</label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
+                className="w-full text-center text-3xl font-black tracking-[0.5em] p-3.5 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-blue-500 focus:ring-4 focus:ring-blue-100 outline-none transition-all text-gray-900"
+                placeholder="••••"
+                autoFocus
+              />
+            </div>
+
+            <button type="submit" disabled={pinInput.length < 4 || isProcessing} className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white font-bold rounded-2xl shadow-lg transition-all flex items-center justify-center space-x-2 cursor-pointer">
+              {isProcessing ? <span className="animate-pulse">Memverifikasi...</span> : <span>MASUK &amp; ABSEN</span>}
             </button>
           </form>
         </div>
@@ -742,27 +827,48 @@ export default function KasirPage() {
 
   if (appState === "open_shift") {
     return (
-      <div className="min-h-screen bg-blue-600 flex items-center justify-center p-4">
-        <div className="bg-white p-8 rounded-3xl shadow-2xl w-full max-w-sm text-center">
-          <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Unlock size={40} />
+      <div className="min-h-screen bg-blue-600 flex items-center justify-center p-4 touch-manipulation">
+        <div className="bg-white p-7 md:p-8 rounded-3xl shadow-2xl w-full max-w-md text-center">
+          <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Unlock size={34} />
           </div>
-          <h1 className="text-2xl font-black text-gray-800 mb-2">Buka Shift</h1>
-          <p className="text-gray-700 mb-8 font-semibold">Halo, {operator?.name}! Masukkan uang modal laci saat ini.</p>
-          <form onSubmit={handleOpenShift} className="space-y-6">
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-700 font-bold text-lg">Rp</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={startingCash ? startingCash.toLocaleString('id-ID') : ''}
-                onChange={(e) => setStartingCash(Number(e.target.value.replace(/\D/g, '')))}
-                className="w-full text-right text-3xl font-black p-4 pl-12 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-green-500 focus:ring-4 focus:ring-green-100 outline-none transition-all text-gray-900"
-                placeholder="0"
-                autoFocus
-              />
+          <h1 className="text-2xl font-black text-gray-800 mb-1">Buka Shift</h1>
+          <p className="text-gray-700 mb-6 text-sm font-semibold">
+            Halo, <strong>{operator?.name}</strong> ({operator?.role}) • Cabang <strong>{branchName}</strong>
+          </p>
+          <form onSubmit={handleOpenShift} className="space-y-4 text-left">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Modal Awal Uang Laci</label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-700 font-bold text-lg">Rp</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={startingCash ? startingCash.toLocaleString('id-ID') : ''}
+                  onChange={(e) => setStartingCash(Number(e.target.value.replace(/\D/g, '')))}
+                  className="w-full text-right text-2xl font-black p-3.5 pl-12 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-green-500 focus:ring-4 focus:ring-green-100 outline-none transition-all text-gray-900"
+                  placeholder="0"
+                  autoFocus
+                />
+              </div>
             </div>
-            <button type="submit" className="w-full py-4 bg-green-600 hover:bg-green-700 text-white font-bold rounded-2xl shadow-lg transition-all">
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">PSI Tabung Nitrogen Awal (IN)</label>
+              <div className="relative">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={startingPsi || ''}
+                  onChange={(e) => setStartingPsi(Number(e.target.value) || 0)}
+                  className="w-full text-right text-xl font-black p-3.5 pr-14 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-blue-500 focus:ring-4 focus:ring-blue-100 outline-none transition-all text-gray-900"
+                  placeholder="Contoh: 2000"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 font-extrabold text-sm">PSI</span>
+              </div>
+            </div>
+
+            <button type="submit" className="w-full py-4 bg-green-600 hover:bg-green-700 text-white font-bold rounded-2xl shadow-lg transition-all cursor-pointer">
               MULAI BEKERJA
             </button>
           </form>
@@ -773,18 +879,19 @@ export default function KasirPage() {
 
   if (appState === "close_shift") {
     const systemEndingCash = startingCash + shiftStats.cash;
+    const psiUsed = Math.max(0, startingPsi - endingPsi);
     return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4 touch-manipulation">
         <div className="bg-white p-6 md:p-8 rounded-3xl shadow-2xl w-full max-w-md">
-          <div className="text-center mb-6">
-            <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+          <div className="text-center mb-5">
+            <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-3">
               <LogOut size={32} />
             </div>
             <h1 className="text-2xl font-black text-gray-800">Tutup Shift</h1>
-            <p className="text-gray-700 font-semibold">Hitung fisik uang di laci Anda sekarang.</p>
+            <p className="text-gray-700 text-sm font-semibold">Hitung fisik uang laci &amp; sisa tekanan PSI tabung.</p>
           </div>
           
-          <div className="bg-gray-50 rounded-2xl p-4 mb-6 space-y-3 text-sm">
+          <div className="bg-gray-50 rounded-2xl p-4 mb-5 space-y-2.5 text-sm">
             <div className="flex justify-between text-gray-600"><span className="font-semibold">Modal Awal</span><span className="font-bold">Rp {startingCash.toLocaleString('id-ID')}</span></div>
             <div className="flex justify-between text-gray-600"><span className="font-semibold">Pendapatan Tunai</span><span className="font-bold">+ Rp {shiftStats.cash.toLocaleString('id-ID')}</span></div>
             <div className="flex justify-between text-gray-600"><span className="font-semibold">Pendapatan QRIS</span><span className="font-bold text-blue-600">Rp {shiftStats.qris.toLocaleString('id-ID')}</span></div>
@@ -796,7 +903,7 @@ export default function KasirPage() {
 
           <form onSubmit={handleCloseShift} className="space-y-4">
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">Uang Tunai Fisik di Laci</label>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">Uang Tunai Fisik di Laci</label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-700 font-bold text-lg">Rp</span>
                 <input
@@ -804,11 +911,11 @@ export default function KasirPage() {
                   inputMode="numeric"
                   value={actualEndingCash ? actualEndingCash.toLocaleString('id-ID') : ''}
                   onChange={(e) => setActualEndingCash(Number(e.target.value.replace(/\D/g, '')))}
-                  className="w-full text-right text-2xl font-black p-4 pl-12 bg-white border-2 border-gray-300 rounded-2xl focus:border-red-500 focus:ring-4 focus:ring-red-100 outline-none transition-all text-gray-900"
+                  className="w-full text-right text-2xl font-black p-3.5 pl-12 bg-white border-2 border-gray-300 rounded-2xl focus:border-red-500 focus:ring-4 focus:ring-red-100 outline-none transition-all text-gray-900"
                   placeholder="0"
                 />
               </div>
-              <div className="mt-2 text-center text-sm font-bold">
+              <div className="mt-1.5 text-center text-sm font-bold">
                 {actualEndingCash > 0 && (
                   actualEndingCash === systemEndingCash ? (
                     <span className="text-green-600">Balance (Pas) ✅</span>
@@ -820,10 +927,32 @@ export default function KasirPage() {
                 )}
               </div>
             </div>
+
+            <div>
+              <div className="flex justify-between items-center mb-1.5">
+                <label className="text-sm font-bold text-gray-700">PSI Tabung Akhir (OUT)</label>
+                {startingPsi > 0 && (
+                  <span className="text-xs font-bold text-blue-700">
+                    Awal: {startingPsi} PSI • Terpakai: {psiUsed} PSI
+                  </span>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={endingPsi || ''}
+                  onChange={(e) => setEndingPsi(Number(e.target.value) || 0)}
+                  className="w-full text-right text-xl font-black p-3 pr-14 bg-white border-2 border-gray-300 rounded-2xl focus:border-blue-500 outline-none text-gray-900"
+                  placeholder="0"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 font-extrabold text-sm">PSI</span>
+              </div>
+            </div>
             
-            <div className="flex space-x-3 pt-4">
-              <button type="button" onClick={() => setAppState("pos")} className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all">Batal</button>
-              <button type="submit" disabled={!actualEndingCash} className="flex-1 py-3 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white font-bold rounded-xl transition-all shadow-lg">Akhiri Shift</button>
+            <div className="flex space-x-3 pt-2">
+              <button type="button" onClick={() => setAppState("pos")} className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all cursor-pointer">Batal</button>
+              <button type="submit" disabled={!actualEndingCash} className="flex-1 py-3 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white font-bold rounded-xl transition-all shadow-lg cursor-pointer">Akhiri Shift</button>
             </div>
           </form>
         </div>

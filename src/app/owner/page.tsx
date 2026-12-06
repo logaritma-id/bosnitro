@@ -2209,8 +2209,11 @@ export default function OwnerDashboard() {
               <AttendanceMatrixCard
                 operators={operators}
                 attendanceLogs={rawTransactions
-                  .filter((t) => t.payment_status === "SYSTEM_ATTENDANCE")
-                  .map((t) => ({ operator: t.operator_name || "", createdAt: t.created_at }))}
+                  .filter((t) => t.payment_status === "ATTENDANCE" || t.payment_status === "SYSTEM_ATTENDANCE")
+                  .map((t) => ({
+                    operator: t.operator_name || String(t.payment_method || "").replace(/^ABSEN:/i, "").trim(),
+                    createdAt: t.created_at,
+                  }))}
               />
 
               {/* SISTEM EVALUASI KINERJA & SKEMA KOMISI KARYAWAN (KPI OTOMATIS) */}
