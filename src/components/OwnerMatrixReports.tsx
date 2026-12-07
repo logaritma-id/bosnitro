@@ -86,10 +86,10 @@ function downloadHtmlExcel(filename: string, title: string, tableHtml: string) {
 }
 
 const ORDERED_OUTLETS = [
-  { key: "Graha Prima", label: "OUTLET GRAHA PRIMA", dailyTarget: OUTLET_INCENTIVE_RULES["GRAHA PRIMA"].baseTarget },
-  { key: "Graha Melasty", label: "OUTLET GRAHA MELASTI", dailyTarget: OUTLET_INCENTIVE_RULES["GRAHA MELASTY"].baseTarget },
-  { key: "Regency", label: "OUTLET REGENSI", dailyTarget: OUTLET_INCENTIVE_RULES["REGENCY"].baseTarget },
-  { key: "Buwek", label: "OUTLET KP BUWEK", dailyTarget: OUTLET_INCENTIVE_RULES["BUWEK"].baseTarget },
+  { key: "Graha Prima", label: "OUTLET GRAHA PRIMA", dailyTarget: OUTLET_INCENTIVE_RULES[matchOutletRuleKey("Graha Prima")]?.baseTarget ?? 275000 },
+  { key: "Graha Melasty", label: "OUTLET GRAHA MELASTI", dailyTarget: OUTLET_INCENTIVE_RULES[matchOutletRuleKey("Graha Melasty")]?.baseTarget ?? 200000 },
+  { key: "Regency", label: "OUTLET REGENSI", dailyTarget: OUTLET_INCENTIVE_RULES[matchOutletRuleKey("Regency")]?.baseTarget ?? 325000 },
+  { key: "Buwek", label: "OUTLET KP BUWEK", dailyTarget: OUTLET_INCENTIVE_RULES[matchOutletRuleKey("Buwek")]?.baseTarget ?? 150000 },
 ];
 
 export function MonthlyMonitoringMatrixCard({
