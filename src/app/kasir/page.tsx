@@ -4,9 +4,10 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { uploadSnapshot } from "@/lib/cloudinary";
 import { printReceipt, connectPrinter, activePrinterDevice } from "@/lib/print";
-import { Camera, Printer, ShoppingCart, Info, ScanLine, User, MapPin, Wifi, Bluetooth, Plus, Minus, Trash2, XCircle, RefreshCcw, Video, ChevronLeft, ChevronRight, Wrench, CheckCircle, Lock, Unlock, LogOut } from "lucide-react";
+import { Camera, Printer, ShoppingCart, Info, ScanLine, User, MapPin, Wifi, Bluetooth, Plus, Minus, Trash2, XCircle, RefreshCcw, Video, ChevronLeft, ChevronRight, Wrench, CheckCircle, Lock, Unlock, LogOut, ClipboardList } from "lucide-react";
 
 import { getProducts, saveProducts, ensureOfficialProducts, getOperators, saveOperators, ensureOfficialOperators, getBranches, saveBranches, getCustomers, saveCustomers } from "@/lib/localDb";
+import { SpvExpenseChecklistModal } from "@/components/SpvExpenseChecklistModal";
 
 type Product = {
   id: string | number;
@@ -42,6 +43,7 @@ export default function KasirPage() {
   const [endingPsi, setEndingPsi] = useState<number>(0);
   const [shiftStats, setShiftStats] = useState({ cash: 0, qris: 0, trxCount: 0 });
   const [cekBocorCount, setCekBocorCount] = useState<number>(0);
+  const [showSpvMenuModal, setShowSpvMenuModal] = useState(false);
   
   // States
   const [checkoutStep, setCheckoutStep] = useState<"cart" | "payment">("cart");
@@ -1100,6 +1102,16 @@ export default function KasirPage() {
               <User size={18} className="shrink-0" />
               <span className="font-semibold text-sm md:text-base drop-shadow-md truncate">Kasir: {operator?.name}</span>
             </div>
+            {(operator?.role === "Supervisor" || shiftRole === "Supervisor") && (
+              <button
+                type="button"
+                onClick={() => setShowSpvMenuModal(true)}
+                className="shrink-0 px-3 py-2 bg-emerald-500 text-white hover:bg-emerald-400 active:scale-95 rounded-xl text-xs md:text-sm font-black transition-all shadow-sm flex items-center space-x-1.5 cursor-pointer"
+              >
+                <ClipboardList size={15} />
+                <span>Pengeluaran &amp; Ceklist SPV</span>
+              </button>
+            )}
             <button onClick={() => setAppState("close_shift")} className="shrink-0 px-3 py-2 bg-yellow-400 text-red-700 hover:bg-yellow-300 active:scale-95 rounded-xl text-xs md:text-sm font-black transition-all shadow-sm flex items-center space-x-1.5 cursor-pointer">
               <LogOut size={15} />
               <span>Tutup Shift</span>
@@ -1684,6 +1696,14 @@ export default function KasirPage() {
         </div>
       )}
 
+      {/* Menu Khusus Pengeluaran & Ceklist Harian SPV */}
+      <SpvExpenseChecklistModal
+        isOpen={showSpvMenuModal}
+        onClose={() => setShowSpvMenuModal(false)}
+        spvName={operator?.name || "Supervisor"}
+        defaultBranch={branchName || "Graha Prima"}
+        branches={branchesList}
+      />
     </div>
   );
 }

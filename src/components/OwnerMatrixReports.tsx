@@ -1132,12 +1132,147 @@ export function MonthlyProfitLossMatrixCard({
 
     const totalOperatorSalaries = autoSalaries.reduce((s, o) => s + o.amount, 0) + (Number(directorSalary) || 0);
 
+    // Auto-hitung Nitrogen (Tabung) dari PSI Terpakai (SHIFT_REPORT) & tarik SPV_EXPENSE bulan terpilih
+    const monthShifts = rawTransactions.filter((t) => {
+      if (t.payment_status !== "SHIFT_REPORT") return false;
+      const p = getWibDateParts(t.created_at);
+      return p.year === selYear && p.month === selMonthIdx;
+    });
+
+    const psiUsedByOutlet = {
+      prima: 0,
+      regency: 0,
+      melasty: 0,
+      buwek: 0,
+    };
+    monthShifts.forEach((s) => {
+      let used = 0;
+      try {
+        const parsed = JSON.parse(s.payment_method || "{}");
+        used = Number(parsed.psiUsed) || 0;
+      } catch {}
+      const br = s.branch_id || "";
+      if (matchBranchName(br, "Graha Prima")) psiUsedByOutlet.prima += used;
+      else if (matchBranchName(br, "Regency")) psiUsedByOutlet.regency += used;
+      else if (matchBranchName(br, "Graha Melasty")) psiUsedByOutlet.melasty += used;
+      else if (matchBranchName(br, "Buwek")) psiUsedByOutlet.buwek += used;
+    });
+
+    const spvExpensesMonth = rawTransactions
+      .filter((t) => {
+        if (t.payment_status !== "SPV_EXPENSE") return false;
+        const p = getWibDateParts(t.created_at);
+        return p.year === selYear && p.month === selMonthIdx;
+      })
+      .map((t) => {
+        let parsed: any = {};
+        try {
+          parsed = JSON.parse(t.payment_method || "{}");
+        } catch {}
+        return {
+          id: t.id,
+          itemName: String(parsed.itemName || "LAINNYA").toUpperCase().trim(),
+          qty: String(parsed.qty || "1"),
+          amount: Number(t.total_amount) || Number(parsed.amount) || 0,
+          branch: t.branch_id || "Umum / Pusat",
+          date: parsed.date || String(t.created_at).slice(0, 10),
+          note: parsed.note || "",
+          spvName: parsed.spvName || "SPV",
+        };
+      });
+
+    const spvChecklistsMonth = rawTransactions
+      .filter((t) => {
+        if (t.payment_status !== "SPV_CHECKLIST") return false;
+        const p = getWibDateParts(t.created_at);
+        return p.year === selYear && p.month === selMonthIdx;
+      })
+      .map((t) => {
+        let parsed: any = {};
+        try {
+          parsed = JSON.parse(t.payment_method || "{}");
+        } catch {}
+        return {
+          id: t.id,
+          branch: t.branch_id || parsed.branch || "-",
+          date: parsed.date || String(t.created_at).slice(0, 10),
+          spvName: parsed.spvName || "SPV",
+          passedCount: parsed.passedCount ?? 0,
+          totalCount: parsed.totalCount ?? 6,
+          note: parsed.note || "",
+        };
+      });
+
+    const getBranchField = (br: string): "primaRp" | "regencyRp" | "melastyRp" | "buwekRp" | "sharedRp" => {
+      if (matchBranchName(br, "Graha Prima")) return "primaRp";
+      if (matchBranchName(br, "Regency")) return "regencyRp";
+      if (matchBranchName(br, "Graha Melasty")) return "melastyRp";
+      if (matchBranchName(br, "Buwek")) return "buwekRp";
+      return "sharedRp";
+    };
+
+    const spvExtraMap = new Map<string, PnlExpenseRow>();
+    const spvMatchedIds = new Set<string>();
+
+    const mergedExpenseRows = expenseRows.map((r) => {
+      const next: any = { ...r, spvAddedRp: 0, autoPsiRp: 0, isCustomSpv: false };
+
+      if (r.name.includes("NITROGEN")) {
+        const pRp = Math.round((psiUsedByOutlet.prima / 2100) * 90000);
+        const regRp = Math.round((psiUsedByOutlet.regency / 2100) * 90000);
+        const mRp = Math.round((psiUsedByOutlet.melasty / 2100) * 90000);
+        const bRp = Math.round((psiUsedByOutlet.buwek / 2100) * 90000);
+        if (pRp > 0 && !next.primaRp) { next.primaRp = pRp; next.primaQty = (psiUsedByOutlet.prima / 2100).toFixed(2); }
+        if (regRp > 0 && !next.regencyRp) { next.regencyRp = regRp; next.regencyQty = (psiUsedByOutlet.regency / 2100).toFixed(2); }
+        if (mRp > 0 && !next.melastyRp) { next.melastyRp = mRp; next.melastyQty = (psiUsedByOutlet.melasty / 2100).toFixed(2); }
+        if (bRp > 0 && !next.buwekRp) { next.buwekRp = bRp; next.buwekQty = (psiUsedByOutlet.buwek / 2100).toFixed(2); }
+        next.autoPsiRp = pRp + regRp + mRp + bRp;
+      }
+
+      spvExpensesMonth.forEach((spv) => {
+        if (spv.itemName === r.name.toUpperCase().trim()) {
+          const field = getBranchField(spv.branch);
+          next[field] = (Number(next[field]) || 0) + spv.amount;
+          next.spvAddedRp += spv.amount;
+          spvMatchedIds.add(spv.id);
+        }
+      });
+
+      return next;
+    });
+
+    spvExpensesMonth.forEach((spv) => {
+      if (spvMatchedIds.has(spv.id)) return;
+      const existing = spvExtraMap.get(spv.itemName) || {
+        id: `spv-dyn-${spv.itemName}`,
+        name: spv.itemName,
+        primaQty: "",
+        primaRp: 0,
+        regencyQty: "",
+        regencyRp: 0,
+        melastyQty: "",
+        melastyRp: 0,
+        buwekQty: "",
+        buwekRp: 0,
+        sharedQty: "",
+        sharedRp: 0,
+      };
+      const field = getBranchField(spv.branch);
+      (existing as any)[field] += spv.amount;
+      spvExtraMap.set(spv.itemName, existing);
+    });
+
+    const allMergedRows = [
+      ...mergedExpenseRows,
+      ...Array.from(spvExtraMap.values()).map((r) => ({ ...r, spvAddedRp: r.primaRp + r.regencyRp + r.melastyRp + r.buwekRp + r.sharedRp, autoPsiRp: 0, isCustomSpv: true })),
+    ];
+
     // Total Material, Retribusi & Akomodasi per Outlet & Total
-    const matPrima = expenseRows.reduce((s, r) => s + (Number(r.primaRp) || 0), 0);
-    const matRegency = expenseRows.reduce((s, r) => s + (Number(r.regencyRp) || 0), 0);
-    const matMelasty = expenseRows.reduce((s, r) => s + (Number(r.melastyRp) || 0), 0);
-    const matBuwek = expenseRows.reduce((s, r) => s + (Number(r.buwekRp) || 0), 0);
-    const matShared = expenseRows.reduce((s, r) => s + (Number(r.sharedRp) || 0), 0);
+    const matPrima = allMergedRows.reduce((s, r) => s + (Number(r.primaRp) || 0), 0);
+    const matRegency = allMergedRows.reduce((s, r) => s + (Number(r.regencyRp) || 0), 0);
+    const matMelasty = allMergedRows.reduce((s, r) => s + (Number(r.melastyRp) || 0), 0);
+    const matBuwek = allMergedRows.reduce((s, r) => s + (Number(r.buwekRp) || 0), 0);
+    const matShared = allMergedRows.reduce((s, r) => s + (Number(r.sharedRp) || 0), 0);
     const totalMaterial = matPrima + matRegency + matMelasty + matBuwek + matShared;
 
     const totalOperationalCost = totalOperatorSalaries + totalMaterial;
@@ -1151,6 +1286,9 @@ export function MonthlyProfitLossMatrixCard({
       totalGrossRevenue,
       autoSalaries,
       totalOperatorSalaries,
+      allMergedRows,
+      spvExpensesMonth,
+      spvChecklistsMonth,
       matPrima,
       matRegency,
       matMelasty,
@@ -1214,7 +1352,7 @@ export function MonthlyProfitLossMatrixCard({
       ),
     ].join("");
 
-    const matRowsHtml = expenseRows
+    const matRowsHtml = computed.allMergedRows
       .map((r, idx) => {
         const rowTotal =
           (Number(r.primaRp) || 0) +
@@ -1453,7 +1591,7 @@ export function MonthlyProfitLossMatrixCard({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {expenseRows.map((r) => {
+              {computed.allMergedRows.map((r: any) => {
                 const rowSum =
                   (Number(r.primaRp) || 0) +
                   (Number(r.regencyRp) || 0) +
@@ -1462,15 +1600,28 @@ export function MonthlyProfitLossMatrixCard({
                   (Number(r.sharedRp) || 0);
                 return (
                   <tr key={r.id} className="hover:bg-slate-50">
-                    <td className="px-3 py-1.5 font-bold text-gray-800 whitespace-nowrap">{r.name}</td>
+                    <td className="px-3 py-1.5 font-bold text-gray-800 whitespace-nowrap">
+                      <span>{r.name}</span>
+                      {r.spvAddedRp > 0 && (
+                        <span className="ml-1.5 text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                          +SPV
+                        </span>
+                      )}
+                      {r.autoPsiRp > 0 && (
+                        <span className="ml-1.5 text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">
+                          Auto PSI
+                        </span>
+                      )}
+                    </td>
                     {(["primaRp", "regencyRp", "melastyRp", "buwekRp", "sharedRp"] as const).map((field) => (
                       <td key={field} className="px-1.5 py-1.5 text-right">
                         <input
                           type="text"
                           inputMode="numeric"
+                          disabled={r.isCustomSpv}
                           value={r[field] ? Number(r[field]).toLocaleString("id-ID") : "0"}
                           onChange={(e) => updateRowCell(r.id, field, e.target.value)}
-                          className="w-24 text-right font-mono text-xs border border-gray-200 rounded px-1.5 py-1 focus:border-blue-500 outline-none"
+                          className="w-24 text-right font-mono text-xs border border-gray-200 rounded px-1.5 py-1 focus:border-blue-500 outline-none disabled:bg-emerald-50/40"
                         />
                       </td>
                     ))}
@@ -1478,14 +1629,16 @@ export function MonthlyProfitLossMatrixCard({
                       Rp {rowSum.toLocaleString("id-ID")}
                     </td>
                     <td className="px-2 py-1.5 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteRow(r.id)}
-                        className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer"
-                        title="Hapus baris"
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      {!r.isCustomSpv && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRow(r.id)}
+                          className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer"
+                          title="Hapus baris"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -1573,6 +1726,67 @@ export function MonthlyProfitLossMatrixCard({
                 onChange={(e) => setPnlNote(e.target.value)}
                 className="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white"
               />
+            </div>
+          </div>
+        </div>
+
+        {/* Log Input Pengeluaran & Ceklist Harian SPV (Otomatis Tersinkron) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-gray-200">
+          <div className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-3.5">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-extrabold text-emerald-950 uppercase">
+                Log Pengeluaran Harian SPV ({computed.spvExpensesMonth.length})
+              </span>
+              <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                Auto-Sync ke Tabel C
+              </span>
+            </div>
+            <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs">
+              {computed.spvExpensesMonth.map((s) => (
+                <div key={s.id} className="flex justify-between items-center bg-white px-2.5 py-1.5 rounded-lg border border-emerald-100">
+                  <div>
+                    <span className="font-bold text-gray-900">{s.itemName}</span>
+                    <span className="text-gray-500 ml-1.5 text-[11px]">
+                      ({s.branch} • {s.date} • {s.spvName})
+                    </span>
+                  </div>
+                  <span className="font-mono font-bold text-rose-600">
+                    Rp {s.amount.toLocaleString("id-ID")}
+                  </span>
+                </div>
+              ))}
+              {computed.spvExpensesMonth.length === 0 && (
+                <p className="text-xs text-gray-500">Belum ada input pengeluaran dari SPV pada bulan ini.</p>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-blue-50/50 border border-blue-200 rounded-xl p-3.5">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-extrabold text-blue-950 uppercase">
+                Log Ceklist Harian Outlet SPV ({computed.spvChecklistsMonth.length})
+              </span>
+              <span className="text-[10px] font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full">
+                Audit Lapangan
+              </span>
+            </div>
+            <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs">
+              {computed.spvChecklistsMonth.map((c) => (
+                <div key={c.id} className="flex justify-between items-center bg-white px-2.5 py-1.5 rounded-lg border border-blue-100">
+                  <div>
+                    <span className="font-bold text-gray-900">{c.branch}</span>
+                    <span className="text-gray-500 ml-1.5 text-[11px]">
+                      ({c.date} • {c.spvName}){c.note ? ` • ${c.note}` : ""}
+                    </span>
+                  </div>
+                  <span className="font-extrabold text-emerald-700">
+                    {c.passedCount}/{c.totalCount} OK
+                  </span>
+                </div>
+              ))}
+              {computed.spvChecklistsMonth.length === 0 && (
+                <p className="text-xs text-gray-500">Belum ada laporan ceklist outlet dari SPV pada bulan ini.</p>
+              )}
             </div>
           </div>
         </div>
