@@ -72,6 +72,10 @@ import {
   MonthlyMonitoringMatrixCard,
   MonthlyProfitLossMatrixCard,
 } from "@/components/OwnerMatrixReports";
+import {
+  MarketingCampaignCard,
+  WarehouseStockCard,
+} from "@/components/OwnerStockMarketingModules";
 
 type PeriodType = "today" | "yesterday" | "7days" | "month" | "year" | "1year" | "2years" | "3years" | "4years" | "5years";
 
@@ -2243,6 +2247,8 @@ export default function OwnerDashboard() {
                 </table>
               </div>
 
+              {/* Monitoring Stok Gudang Pusat & Mutasi Drop ke Cabang */}
+              <WarehouseStockCard branches={branchStats} />
             </div>
           )}
 
@@ -3198,6 +3204,8 @@ export default function OwnerDashboard() {
                  </table>
                </div>
 
+               {/* Modul Marketing & Broadcast Promo WhatsApp */}
+               <MarketingCampaignCard customers={displayedCustomers} />
             </div>
           )}
 
