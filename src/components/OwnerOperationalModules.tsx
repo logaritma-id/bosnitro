@@ -7,6 +7,7 @@ import {
   Calculator,
   CalendarDays,
   CheckCircle2,
+  Download,
   Plus,
   Trash2,
   TrendingUp,
@@ -210,6 +211,76 @@ export function AttendanceMatrixCard({
     });
   }, [operators, attendanceLogs, yearNum, monthNum, days, lateCutoff]);
 
+  const handleDownloadAttendanceExcel = () => {
+    const monthLabel = new Date(yearNum, monthNum - 1, 1)
+      .toLocaleDateString("id-ID", { month: "long", year: "numeric" })
+      .toUpperCase();
+
+    const headerDays = days.map((d) => `<th>${d}</th>`).join("");
+    const bodyRows = matrixRows
+      .map(({ op, dayMap, lateCount }, idx) => {
+        const markCells = days
+          .map((d) => {
+            const c = dayMap[d];
+            if (c.mark === "V") return `<td style="text-align:center;color:#15803d;font-weight:bold;">V</td>`;
+            if (c.mark === "X") return `<td style="text-align:center;color:#b91c1c;font-weight:bold;">X</td>`;
+            return `<td style="text-align:center;color:#94a3b8;"></td>`;
+          })
+          .join("");
+        const timeCells = days
+          .map((d) => {
+            const c = dayMap[d];
+            return `<td style="text-align:center;font-size:9pt;">${c.mark === "X" && c.time ? c.time : ""}</td>`;
+          })
+          .join("");
+        return `
+          <tr>
+            <td rowspan="2" style="text-align:center;font-weight:bold;">${idx + 1}</td>
+            <td style="font-weight:bold;">${op.name.toUpperCase()}</td>
+            ${markCells}
+            <td rowspan="2" style="text-align:center;font-weight:bold;color:#b91c1c;">${lateCount}</td>
+          </tr>
+          <tr>
+            <td style="font-size:9pt;color:#475569;">WAKTU MASUK (JIKA TELAT)</td>
+            ${timeCells}
+          </tr>
+        `;
+      })
+      .join("");
+
+    const html = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="UTF-8" />
+      <style>
+        body { font-family: Calibri, Arial, sans-serif; font-size: 10pt; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #334155; padding: 4px 5px; white-space: nowrap; }
+        th { background: #1e3a8a; color: #ffffff; font-weight: bold; text-align: center; }
+      </style></head>
+      <body>
+        <table>
+          <tr><td colspan="${days.length + 3}" style="font-size:13pt;font-weight:bold;border:none;">MONITORING ABSENSI OPERATOR NITROGEN — ${monthLabel}</td></tr>
+          <tr>
+            <th>NO</th>
+            <th>NAMA OPERATOR</th>
+            ${headerDays}
+            <th>JML TELAT (X)</th>
+          </tr>
+          ${bodyRows}
+        </table>
+      </body></html>`;
+
+    const blob = new Blob(["\uFEFF" + html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Monitoring_Absensi_AlKahfi_${selectedMonth}.xls`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
       <div className="p-5 border-b bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -239,6 +310,14 @@ export function AttendanceMatrixCard({
             onChange={(e) => setSelectedMonth(e.target.value)}
             className="text-xs font-bold text-gray-900 bg-white border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none cursor-pointer"
           />
+          <button
+            type="button"
+            onClick={handleDownloadAttendanceExcel}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer"
+          >
+            <Download size={14} />
+            <span>Download Excel</span>
+          </button>
         </div>
       </div>
 
@@ -306,13 +385,20 @@ export function IncentiveSystemCard({
   branches: { name: string }[];
 }) {
   const now = new Date();
-  const currentDays = Math.max(1, now.getDate());
+  const [selectedMonth, setSelectedMonth] = useState(
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
+  );
+  const [selYear, selMonth] = selectedMonth.split("-").map(Number);
+  const isCurrentMonth = selYear === now.getFullYear() && selMonth === now.getMonth() + 1;
+  const currentDays = isCurrentMonth
+    ? Math.max(1, now.getDate())
+    : new Date(selYear, selMonth, 0).getDate();
 
-  const { outletResults, supSummary } = useMemo(() => {
+  const { outletResults, supSummary, rollingSummary } = useMemo(() => {
     const completedThisMonth = rawTransactions.filter((t) => {
       if (t.payment_status !== "COMPLETED") return false;
       const d = new Date(t.created_at);
-      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+      return d.getFullYear() === selYear && d.getMonth() + 1 === selMonth;
     });
 
     const results = branches.map((b) => {
@@ -328,24 +414,151 @@ export function IncentiveSystemCard({
     });
 
     const sup = calculateSupervisorIncentive(results);
-    return { outletResults: results, supSummary: sup };
-  }, [rawTransactions, branches, currentDays]);
+
+    // Hitung otomatis OPR PENGGANTI (Rolling) dari log ATTENDANCE bulan terpilih
+    const rollingLogs = rawTransactions.filter((t) => {
+      if (t.payment_status !== "ATTENDANCE") return false;
+      const pm = String(t.payment_method || "");
+      if (!pm.toLowerCase().includes("pengganti")) return false;
+      const d = new Date(t.created_at);
+      return d.getFullYear() === selYear && d.getMonth() + 1 === selMonth;
+    });
+
+    const rollingMap = new Map<string, { name: string; branch: string; days: number }>();
+    rollingLogs.forEach((log) => {
+      const pm = String(log.payment_method || "").replace(/^ABSEN:/i, "");
+      const nameOnly = pm.split("(")[0].trim() || "Operator Pengganti";
+      const br = log.branch_id || "Graha Prima";
+      const k = `${nameOnly}__${br}`;
+      const existing = rollingMap.get(k) || { name: nameOnly, branch: br, days: 0 };
+      existing.days += 1;
+      rollingMap.set(k, existing);
+    });
+
+    const rollingRows = Array.from(rollingMap.values()).map((r) => {
+      const brRes = results.find((res) => matchBranchName(r.branch, res.branchName));
+      const status = brRes?.status || "TIDAK DAPAT";
+      const oprPenggantiLabel =
+        status === "FINALTI"
+          ? "FINALTI (-10%)"
+          : status === "DAPAT"
+          ? `DAPAT 25% (Rp ${Math.round((brRes?.bonusAmount || 0) * 0.25).toLocaleString("id-ID")})`
+          : "TIDAK DAPAT (Rp 0)";
+      const bonusRp =
+        status === "DAPAT" ? Math.round((brRes?.bonusAmount || 0) * 0.25) : 0;
+      return {
+        ...r,
+        branchStatus: status,
+        oprPenggantiLabel,
+        bonusRp,
+      };
+    });
+
+    return { outletResults: results, supSummary: sup, rollingSummary: rollingRows };
+  }, [rawTransactions, branches, currentDays, selYear, selMonth]);
+
+  const handleDownloadIncentiveExcel = () => {
+    const monthLabel = new Date(selYear, selMonth - 1, 1)
+      .toLocaleDateString("id-ID", { month: "long", year: "numeric" })
+      .toUpperCase();
+
+    const outletRows = outletResults
+      .map(
+        (r, i) => `
+      <tr>
+        <td style="text-align:center;">${i + 1}</td>
+        <td style="font-weight:bold;">${r.branchName}</td>
+        <td style="text-align:right;">${r.monthOmzet}</td>
+        <td style="text-align:right;">${r.avgDaily}</td>
+        <td style="text-align:right;">${r.baseTarget}</td>
+        <td style="text-align:center;font-weight:bold;">${r.status}</td>
+        <td style="text-align:right;font-weight:bold;">${r.bonusAmount}</td>
+      </tr>`
+      )
+      .join("");
+
+    const rollingRowsHtml = rollingSummary
+      .map(
+        (r, i) => `
+      <tr>
+        <td style="text-align:center;">${i + 1}</td>
+        <td style="font-weight:bold;">${r.name}</td>
+        <td>${r.branch}</td>
+        <td style="text-align:center;">${r.days} hari</td>
+        <td style="text-align:center;">${r.branchStatus}</td>
+        <td style="text-align:right;font-weight:bold;">${r.bonusRp}</td>
+      </tr>`
+      )
+      .join("");
+
+    const html = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="UTF-8" />
+      <style>
+        body { font-family: Calibri, Arial, sans-serif; font-size: 10pt; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 16px; }
+        th, td { border: 1px solid #334155; padding: 5px 7px; white-space: nowrap; }
+        th { background: #1e3a8a; color: #ffffff; font-weight: bold; text-align: center; }
+      </style></head>
+      <body>
+        <table>
+          <tr><td colspan="7" style="font-size:13pt;font-weight:bold;border:none;">SYSTEM INCENTIVE CLEAR &amp; CLEAN NITROGEN AL-KAHFI — ${monthLabel}</td></tr>
+          <tr>
+            <th>NO</th><th>OUTLET</th><th>OMZET BULAN (RP)</th><th>RATA2/HARI (RP)</th><th>TARGET/HARI (RP)</th><th>STATUS</th><th>INCENTIVE OPERATOR (RP)</th>
+          </tr>
+          ${outletRows}
+          <tr>
+            <td colspan="5" style="font-weight:bold;">REKAP SUPERVISOR (Share ${supSummary.sharePercent}%, Finalti -${supSummary.penaltyRate}%)</td>
+            <td style="text-align:center;font-weight:bold;">${supSummary.qualifyingCount} Outlet</td>
+            <td style="text-align:right;font-weight:bold;">${supSummary.netSupervisorBonus}</td>
+          </tr>
+        </table>
+        <table>
+          <tr><td colspan="6" style="font-size:11pt;font-weight:bold;border:none;">REKAP OPR PENGGANTI (ROLLING — 25% INCENTIVE / -10% FINALTI)</td></tr>
+          <tr><th>NO</th><th>NAMA OPR PENGGANTI</th><th>CABANG TUGAS</th><th>JML HARI</th><th>STATUS CABANG</th><th>ESTIMASI INCENTIVE (RP)</th></tr>
+          ${rollingRowsHtml || '<tr><td colspan="6" style="text-align:center;">Tidak ada catatan Operator Pengganti bulan ini</td></tr>'}
+        </table>
+      </body></html>`;
+
+    const blob = new Blob(["\uFEFF" + html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `System_Incentive_AlKahfi_${selectedMonth}.xls`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-      <div className="p-5 border-b bg-gradient-to-r from-[#012B89] to-blue-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="p-5 border-b bg-gradient-to-r from-[#012B89] to-blue-900 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h3 className="font-extrabold text-base flex items-center gap-2">
             <Award size={18} className="text-yellow-300 shrink-0" />
             <span>Sistem Incentive Otomatis Al-Kahfi (Revisi 02/inc/12/26)</span>
           </h3>
           <p className="text-xs text-blue-100 mt-0.5">
-            Kalkulasi real-time rata-rata harian bulan berjalan (dibagi {currentDays} hari) beserta bagi hasil material 65% Manajemen / 35% Operator.
+            Kalkulasi real-time rata-rata harian bulan terpilih (dibagi {currentDays} hari) beserta skema Supervisor &amp; OPR Pengganti (Rolling).
           </p>
         </div>
-        <span className="text-[11px] font-black px-3 py-1 rounded-full bg-yellow-400 text-[#012B89] shrink-0 whitespace-nowrap self-start sm:self-auto">
-          Auto Incentive Engine
-        </span>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <input
+            type="month"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            className="text-xs font-bold text-gray-900 bg-white rounded-lg px-2.5 py-1.5 outline-none cursor-pointer"
+          />
+          <button
+            type="button"
+            onClick={handleDownloadIncentiveExcel}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-white rounded-lg text-xs font-extrabold shadow-sm transition-all cursor-pointer"
+          >
+            <Download size={14} />
+            <span>Download Excel</span>
+          </button>
+        </div>
       </div>
 
       <div className="p-5 space-y-4">
@@ -405,6 +618,35 @@ export function IncentiveSystemCard({
               Rp {supSummary.netSupervisorBonus.toLocaleString("id-ID")}
             </div>
           </div>
+        </div>
+
+        {/* OPR PENGGANTI (Rolling) Summary */}
+        <div className="bg-amber-50/50 border border-amber-200 rounded-xl p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-amber-950">
+              Rekap Otomatis OPR Pengganti / Rolling ({rollingSummary.length} Catatan)
+            </span>
+            <span className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full">
+              Aturan: 25% Incentive Outlet / Finalti -10% (Max 1x Tdk Tercapai)
+            </span>
+          </div>
+          {rollingSummary.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+              {rollingSummary.map((r, idx) => (
+                <div key={idx} className="bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs flex justify-between items-center">
+                  <div>
+                    <div className="font-extrabold text-gray-900">{r.name}</div>
+                    <div className="text-gray-600 font-semibold">{r.branch} • {r.days} hari rolling</div>
+                  </div>
+                  <div className="text-right font-black text-amber-900">{r.oprPenggantiLabel}</div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-amber-900/80 font-medium">
+              Belum ada absensi masuk dengan role <strong>Operator Pengganti (Rolling)</strong> pada bulan ini.
+            </p>
+          )}
         </div>
       </div>
     </div>
