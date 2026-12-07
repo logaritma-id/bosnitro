@@ -1,11 +1,12 @@
-"use client";
+﻿"use client";
 
-import React, { useMemo, useState } from "react";
-import { CalendarDays, Download, FileSpreadsheet, TrendingDown, TrendingUp } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Calculator, CalendarDays, Download, FileSpreadsheet, Plus, Save, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import {
   matchOutletRuleKey,
   OUTLET_INCENTIVE_RULES,
 } from "@/lib/alkahfi-rules";
+import { supabase } from "@/lib/supabase";
 
 function matchBranchName(trxBranch: string, targetBranch: string): boolean {
   const a = (trxBranch || "").toLowerCase();
@@ -387,10 +388,10 @@ export function MonthlyMonitoringMatrixCard({
         <div>
           <h3 className="font-extrabold text-gray-900 text-base flex items-center gap-2">
             <FileSpreadsheet size={19} className="text-blue-700 shrink-0" />
-            <span>Monitoring Pendapatan &amp; Nitrogen Bulanan (Tanggal 1–31)</span>
+            <span>Monitoring Pendapatan &amp; Nitrogen Bulanan (Tanggal 1â€“31)</span>
           </h3>
           <p className="text-xs text-gray-600 mt-0.5 font-medium">
-            Rekap otomatis PSI, Shift 1 + Shift Malam (19.00–Tutup, Bagi Hasil 70% MNG / 30% Oprt), dan pencapaian target 4 outlet.
+            Rekap otomatis PSI, Shift 1 + Shift Malam (19.00â€“Tutup, Bagi Hasil 70% MNG / 30% Oprt), dan pencapaian target 4 outlet.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
@@ -530,15 +531,15 @@ export function MonthlyMonitoringMatrixCard({
               </td>
               {matrix.totalsByOutlet.map((t, idx) => (
                 <td key={idx} colSpan={6} className="px-3 py-2 border border-gray-300 text-center">
-                  Target: <b>Rp {t.dailyTarget.toLocaleString("id-ID")}/hr</b> • Avg:{" "}
-                  <b>Rp {t.avgDaily.toLocaleString("id-ID")}/hr</b> •{" "}
+                  Target: <b>Rp {t.dailyTarget.toLocaleString("id-ID")}/hr</b> â€¢ Avg:{" "}
+                  <b>Rp {t.avgDaily.toLocaleString("id-ID")}/hr</b> â€¢{" "}
                   <span className={t.pct >= 100 ? "text-emerald-700 font-black" : "text-red-700 font-black"}>
                     {t.pct.toFixed(1)}%
                   </span>
                 </td>
               ))}
               <td colSpan={4} className="px-3 py-2 border border-gray-300 text-center bg-amber-50">
-                Target 4 Outlet: <b>Rp {matrix.grandRekap.dailyTarget.toLocaleString("id-ID")}/hr</b> • Avg:{" "}
+                Target 4 Outlet: <b>Rp {matrix.grandRekap.dailyTarget.toLocaleString("id-ID")}/hr</b> â€¢ Avg:{" "}
                 <b>Rp {matrix.grandRekap.avgDaily.toLocaleString("id-ID")}/hr</b> ({matrix.grandRekap.pct.toFixed(1)}%)
               </td>
             </tr>
@@ -548,6 +549,7 @@ export function MonthlyMonitoringMatrixCard({
     </div>
   );
 }
+
 
 export function DailyOutletComparisonMatrixCard({
   rawTransactions,
@@ -721,7 +723,7 @@ export function DailyOutletComparisonMatrixCard({
         <div>
           <h3 className="font-extrabold text-gray-900 text-base flex items-center gap-2">
             <TrendingUp size={19} className="text-indigo-700 shrink-0" />
-            <span>Perbandingan Pendapatan Outlet Per Hari (Tanggal 1–31 • Bulan Lalu vs Berjalan)</span>
+            <span>Perbandingan Pendapatan Outlet Per Hari (Tanggal 1â€“31 â€¢ Bulan Lalu vs Berjalan)</span>
           </h3>
           <p className="text-xs text-gray-600 mt-0.5 font-medium">
             Matriks harian 4 outlet (4 bulan berurutan) lengkap dengan Target/Hari, Rata-rata/Hari, % Capaian, dan selisih Naik/Turun Rp.
@@ -913,6 +915,667 @@ export function DailyOutletComparisonMatrixCard({
             </tr>
           </tfoot>
         </table>
+      </div>
+    </div>
+  );
+}
+
+interface PnlExpenseRow {
+  id: string;
+  name: string;
+  primaQty: string;
+  primaRp: number;
+  regencyQty: string;
+  regencyRp: number;
+  melastyQty: string;
+  melastyRp: number;
+  buwekQty: string;
+  buwekRp: number;
+  sharedQty: string;
+  sharedRp: number;
+}
+
+const DEFAULT_PNL_EXPENSES: PnlExpenseRow[] = [
+  { id: "pnl-sewa", name: "SEWA OUTLET", primaQty: "1 BL", primaRp: 450000, regencyQty: "1 BL", regencyRp: 750000, melastyQty: "1 BL", melastyRp: 400000, buwekQty: "1 BL", buwekRp: 500000, sharedQty: "", sharedRp: 0 },
+  { id: "pnl-rapat", name: "KONSUMSI RAPAT BULANAN", primaQty: "", primaRp: 0, regencyQty: "", regencyRp: 0, melastyQty: "", melastyRp: 0, buwekQty: "", buwekRp: 0, sharedQty: "1 PKT", sharedRp: 90000 },
+  { id: "pnl-pulsa", name: "PULSA OPERASIONAL", primaQty: "", primaRp: 0, regencyQty: "", regencyRp: 0, melastyQty: "", melastyRp: 0, buwekQty: "", buwekRp: 0, sharedQty: "1 PKT", sharedRp: 154500 },
+  { id: "pnl-nitro", name: "NITROGEN (TABUNG)", primaQty: "0", primaRp: 0, regencyQty: "0", regencyRp: 0, melastyQty: "0", melastyRp: 0, buwekQty: "0", buwekRp: 0, sharedQty: "", sharedRp: 0 },
+  { id: "pnl-oli", name: "OLIE MATIC / RACING", primaQty: "0", primaRp: 0, regencyQty: "0", regencyRp: 0, melastyQty: "0", melastyRp: 0, buwekQty: "0", buwekRp: 0, sharedQty: "", sharedRp: 0 },
+  { id: "pnl-tubles", name: "CAIRAN TUBLESS", primaQty: "0", primaRp: 0, regencyQty: "0", regencyRp: 0, melastyQty: "0", melastyRp: 0, buwekQty: "0", buwekRp: 0, sharedQty: "", sharedRp: 0 },
+  { id: "pnl-karet", name: "KARET TUBLESS", primaQty: "0", primaRp: 0, regencyQty: "0", regencyRp: 0, melastyQty: "0", melastyRp: 0, buwekQty: "0", buwekRp: 0, sharedQty: "", sharedRp: 0 },
+  { id: "pnl-spuyer", name: "SPUYER PENTIL", primaQty: "0", primaRp: 0, regencyQty: "0", regencyRp: 0, melastyQty: "0", melastyRp: 0, buwekQty: "0", buwekRp: 0, sharedQty: "", sharedRp: 0 },
+  { id: "pnl-rt", name: "IURAN RT / KEAMANAN", primaQty: "1", primaRp: 20000, regencyQty: "", regencyRp: 0, melastyQty: "", melastyRp: 0, buwekQty: "", buwekRp: 0, sharedQty: "", sharedRp: 0 },
+  { id: "pnl-pam", name: "RETRIBUSI PAM", primaQty: "1", primaRp: 30000, regencyQty: "", regencyRp: 0, melastyQty: "", melastyRp: 0, buwekQty: "", buwekRp: 0, sharedQty: "", sharedRp: 0 },
+  { id: "pnl-listrik", name: "TOKEN LISTRIK", primaQty: "1", primaRp: 54000, regencyQty: "", regencyRp: 0, melastyQty: "", melastyRp: 0, buwekQty: "", buwekRp: 0, sharedQty: "", sharedRp: 0 },
+  { id: "pnl-galon", name: "AIR GALON & KEBERSIHAN", primaQty: "1", primaRp: 11000, regencyQty: "1", regencyRp: 5000, melastyQty: "1", melastyRp: 12000, buwekQty: "1", buwekRp: 12000, sharedQty: "", sharedRp: 0 },
+];
+
+export function MonthlyProfitLossMatrixCard({
+  rawTransactions,
+  operators,
+  kpiSettings,
+}: {
+  rawTransactions: any[];
+  operators: any[];
+  kpiSettings?: {
+    operatorBaseRate?: number;
+    supervisorBaseRate?: number;
+    operatorAdjustmentRate?: number;
+    supervisorAdjustmentRate?: number;
+    thresholdDaily?: number;
+  };
+}) {
+  const now = new Date();
+  const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const [selectedMonthStr, setSelectedMonthStr] = useState(defaultMonth);
+  const [directorSalary, setDirectorSalary] = useState<number>(6000000);
+  const [depreciationAmount, setDepreciationAmount] = useState<number>(0);
+  const [pnlNote, setPnlNote] = useState<string>("");
+  const [expenseRows, setExpenseRows] = useState<PnlExpenseRow[]>(DEFAULT_PNL_EXPENSES);
+  const [newItemName, setNewItemName] = useState("");
+  const [newItemBranch, setNewItemBranch] = useState<"prima" | "regency" | "melasty" | "buwek" | "shared">("shared");
+  const [newItemQty, setNewItemQty] = useState("1");
+  const [newItemRp, setNewItemRp] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  const [selYear, selMonthIdx] = useMemo(() => {
+    const [y, m] = selectedMonthStr.split("-").map(Number);
+    return [y || now.getFullYear(), m ? m - 1 : now.getMonth()];
+  }, [selectedMonthStr]);
+
+  const monthTitle = useMemo(() => {
+    return new Date(selYear, selMonthIdx, 1)
+      .toLocaleDateString("id-ID", { month: "long", year: "numeric" })
+      .toUpperCase();
+  }, [selYear, selMonthIdx]);
+
+  // Load saved P&L config per bulan dari localStorage + Supabase
+  useEffect(() => {
+    const storageKey = `alkahfi_pnl_${selectedMonthStr}`;
+    let loadedLocal = false;
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.expenseRows)) setExpenseRows(parsed.expenseRows);
+          if (parsed.directorSalary !== undefined) setDirectorSalary(Number(parsed.directorSalary) || 0);
+          if (parsed.depreciationAmount !== undefined) setDepreciationAmount(Number(parsed.depreciationAmount) || 0);
+          if (parsed.pnlNote !== undefined) setPnlNote(String(parsed.pnlNote || ""));
+          loadedLocal = true;
+        } catch {}
+      }
+    }
+    if (!loadedLocal) {
+      setExpenseRows(DEFAULT_PNL_EXPENSES);
+      setDepreciationAmount(0);
+      setPnlNote("");
+    }
+
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("transactions")
+          .select("*")
+          .eq("payment_status", "SYSTEM_CONFIG_PNL")
+          .eq("branch_id", selectedMonthStr)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (data && !error && data.length > 0 && data[0].snapshot_url) {
+          const parsed = JSON.parse(data[0].snapshot_url);
+          if (Array.isArray(parsed.expenseRows)) setExpenseRows(parsed.expenseRows);
+          if (parsed.directorSalary !== undefined) setDirectorSalary(Number(parsed.directorSalary) || 0);
+          if (parsed.depreciationAmount !== undefined) setDepreciationAmount(Number(parsed.depreciationAmount) || 0);
+          if (parsed.pnlNote !== undefined) setPnlNote(String(parsed.pnlNote || ""));
+          if (typeof window !== "undefined") {
+            localStorage.setItem(storageKey, data[0].snapshot_url);
+          }
+        }
+      } catch {}
+    })();
+  }, [selectedMonthStr]);
+
+  const handleSaveCloud = async () => {
+    setIsSaving(true);
+    const payload = {
+      directorSalary,
+      depreciationAmount,
+      pnlNote,
+      expenseRows,
+    };
+    const jsonStr = JSON.stringify(payload);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(`alkahfi_pnl_${selectedMonthStr}`, jsonStr);
+    }
+    try {
+      await supabase.from("transactions").insert({
+        total_amount: 0,
+        payment_status: "SYSTEM_CONFIG_PNL",
+        payment_method: "PNL_CONFIG",
+        snapshot_url: jsonStr,
+        branch_id: selectedMonthStr,
+      });
+      alert(`âœ… Rekapitulasi P&L bulan ${monthTitle} berhasil disimpan ke Cloud Supabase!`);
+    } catch {
+      alert("Tersimpan di browser lokal (Cloud gagal dijangkau).");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Hitung Pendapatan Kotor per 4 Outlet + Upah Operator Otomatis untuk bulan terpilih
+  const computed = useMemo(() => {
+    const completed = rawTransactions.filter((t) => {
+      if (t.payment_status !== "COMPLETED") return false;
+      const p = getWibDateParts(t.created_at);
+      return p.year === selYear && p.month === selMonthIdx;
+    });
+
+    const isCurMonth = selYear === now.getFullYear() && selMonthIdx === now.getMonth();
+    const daysDivisor = isCurMonth
+      ? Math.max(1, now.getDate())
+      : new Date(selYear, selMonthIdx + 1, 0).getDate();
+
+    const outletKeys = [
+      { key: "Graha Prima", label: "GRAHA PRIMA" },
+      { key: "Regency", label: "REGENSI" },
+      { key: "Graha Melasty", label: "GRAHA MELASTI" },
+      { key: "Buwek", label: "KP BUWEK" },
+    ];
+
+    const revenueByOutlet = outletKeys.map((o) => {
+      const trx = completed.filter((t) => matchBranchName(t.branch_id || t.branch, o.key));
+      const omzet = trx.reduce((s, t) => s + (Number(t.total_amount) || 0), 0);
+      const nightShare30 = trx
+        .filter((t) => getWibDateParts(t.created_at).hour >= 19)
+        .reduce((s, t) => s + Math.round((Number(t.total_amount) || 0) * 0.3), 0);
+      const dailyAvg = Math.round(omzet / daysDivisor);
+      const threshold = kpiSettings?.thresholdDaily ?? 250000;
+      const isTargetMet = dailyAvg >= threshold;
+      return { ...o, omzet, nightShare30, dailyAvg, isTargetMet };
+    });
+
+    const totalGrossRevenue = revenueByOutlet.reduce((s, o) => s + o.omzet, 0);
+
+    // Hitung Gaji/Komisi Otomatis setiap Karyawan + Bagi Hasil Shift Malam
+    const opsList = Array.isArray(operators) ? operators : [];
+    const autoSalaries = opsList.map((op) => {
+      const role = op.role === "Supervisor" ? "Supervisor" : "Operator";
+      const brRev = revenueByOutlet.find((b) => matchBranchName(op.branch || "", b.key));
+      const brOmzet = brRev ? brRev.omzet : 0;
+      const baseRate =
+        op.baseCommissionRate !== undefined
+          ? Number(op.baseCommissionRate)
+          : role === "Supervisor"
+          ? kpiSettings?.supervisorBaseRate ?? 3
+          : kpiSettings?.operatorBaseRate ?? 5;
+      const baseCommission = Math.round(brOmzet * (baseRate / 100));
+      const adjRate =
+        role === "Supervisor"
+          ? kpiSettings?.supervisorAdjustmentRate ?? 10
+          : kpiSettings?.operatorAdjustmentRate ?? 15;
+      const isBonus = brRev?.isTargetMet ?? false;
+      const adjAmount = Math.round(baseCommission * (adjRate / 100));
+      const netCommission = isBonus ? baseCommission + adjAmount : Math.max(0, baseCommission - adjAmount);
+
+      const opsAtBranch = Math.max(1, opsList.filter((x) => matchBranchName(x.branch || "", op.branch || "")).length);
+      const nightBonus = brRev ? Math.round(brRev.nightShare30 / opsAtBranch) : 0;
+
+      return {
+        id: op.id,
+        name: String(op.name || "Operator").toUpperCase(),
+        role,
+        branch: op.branch || "-",
+        amount: netCommission + nightBonus,
+      };
+    });
+
+    const totalOperatorSalaries = autoSalaries.reduce((s, o) => s + o.amount, 0) + (Number(directorSalary) || 0);
+
+    // Total Material, Retribusi & Akomodasi per Outlet & Total
+    const matPrima = expenseRows.reduce((s, r) => s + (Number(r.primaRp) || 0), 0);
+    const matRegency = expenseRows.reduce((s, r) => s + (Number(r.regencyRp) || 0), 0);
+    const matMelasty = expenseRows.reduce((s, r) => s + (Number(r.melastyRp) || 0), 0);
+    const matBuwek = expenseRows.reduce((s, r) => s + (Number(r.buwekRp) || 0), 0);
+    const matShared = expenseRows.reduce((s, r) => s + (Number(r.sharedRp) || 0), 0);
+    const totalMaterial = matPrima + matRegency + matMelasty + matBuwek + matShared;
+
+    const totalOperationalCost = totalOperatorSalaries + totalMaterial;
+    const sisaPendapatan = totalGrossRevenue - totalOperationalCost;
+    const profitBeforeInfaq = sisaPendapatan - (Number(depreciationAmount) || 0);
+    const infaq25 = Math.round(profitBeforeInfaq * 0.025);
+    const netProfit = profitBeforeInfaq - infaq25;
+
+    return {
+      revenueByOutlet,
+      totalGrossRevenue,
+      autoSalaries,
+      totalOperatorSalaries,
+      matPrima,
+      matRegency,
+      matMelasty,
+      matBuwek,
+      matShared,
+      totalMaterial,
+      totalOperationalCost,
+      sisaPendapatan,
+      profitBeforeInfaq,
+      infaq25,
+      netProfit,
+    };
+  }, [rawTransactions, operators, kpiSettings, selYear, selMonthIdx, directorSalary, expenseRows, depreciationAmount]);
+
+  const updateRowCell = (id: string, field: keyof PnlExpenseRow, value: string) => {
+    setExpenseRows((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        if (field.endsWith("Rp")) {
+          return { ...r, [field]: Number(value.replace(/\D/g, "")) || 0 };
+        }
+        return { ...r, [field]: value };
+      })
+    );
+  };
+
+  const handleAddRow = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newItemName.trim()) return;
+    const rp = Number(newItemRp) || 0;
+    const row: PnlExpenseRow = {
+      id: `pnl-${Date.now()}`,
+      name: newItemName.trim().toUpperCase(),
+      primaQty: newItemBranch === "prima" ? newItemQty : "",
+      primaRp: newItemBranch === "prima" ? rp : 0,
+      regencyQty: newItemBranch === "regency" ? newItemQty : "",
+      regencyRp: newItemBranch === "regency" ? rp : 0,
+      melastyQty: newItemBranch === "melasty" ? newItemQty : "",
+      melastyRp: newItemBranch === "melasty" ? rp : 0,
+      buwekQty: newItemBranch === "buwek" ? newItemQty : "",
+      buwekRp: newItemBranch === "buwek" ? rp : 0,
+      sharedQty: newItemBranch === "shared" ? newItemQty : "",
+      sharedRp: newItemBranch === "shared" ? rp : 0,
+    };
+    setExpenseRows((prev) => [...prev, row]);
+    setNewItemName("");
+    setNewItemRp("");
+  };
+
+  const handleDeleteRow = (id: string) => {
+    setExpenseRows((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const handleDownloadExcel = () => {
+    const rev = computed.revenueByOutlet;
+    const salaryRowsHtml = [
+      `<tr><td class="center">1</td><td colspan="9">GAJI DIREKTUR</td><td class="center">${monthTitle}</td><td class="num">${directorSalary}</td></tr>`,
+      ...computed.autoSalaries.map(
+        (s, idx) =>
+          `<tr><td class="center">${idx + 2}</td><td colspan="9">GAJI ${s.name} (${s.branch})</td><td class="center">${monthTitle}</td><td class="num">${s.amount}</td></tr>`
+      ),
+    ].join("");
+
+    const matRowsHtml = expenseRows
+      .map((r, idx) => {
+        const rowTotal =
+          (Number(r.primaRp) || 0) +
+          (Number(r.regencyRp) || 0) +
+          (Number(r.melastyRp) || 0) +
+          (Number(r.buwekRp) || 0) +
+          (Number(r.sharedRp) || 0);
+        return `
+          <tr>
+            <td class="center">${idx + 1}</td>
+            <td>${r.name}</td>
+            <td class="center">${r.primaQty || ""}</td>
+            <td class="num">${r.primaRp || 0}</td>
+            <td class="center">${r.regencyQty || ""}</td>
+            <td class="num">${r.regencyRp || 0}</td>
+            <td class="center">${r.melastyQty || ""}</td>
+            <td class="num">${r.melastyRp || 0}</td>
+            <td class="center">${r.buwekQty || ""}</td>
+            <td class="num">${r.buwekRp || 0}</td>
+            <td class="center">${r.sharedQty || ""}</td>
+            <td class="num"><b>${rowTotal}</b></td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const tableHtml = `
+      <table>
+        <tr><td colspan="12" class="title">REKAPITULASI PENDAPATAN VS PENGELUARAN OUTLET NITROGEN AL-KAHFI</td></tr>
+        <tr><td colspan="12" class="title" style="font-size:11pt;">PERIODE : ${monthTitle}</td></tr>
+        <tr>
+          <th rowspan="2" class="hdr-main">NO</th>
+          <th rowspan="2" class="hdr-main">ITEM</th>
+          <th colspan="2" class="hdr-main">GRAHA PRIMA</th>
+          <th colspan="2" class="hdr-main">REGENSI</th>
+          <th colspan="2" class="hdr-main">GRAHA MELASTI</th>
+          <th colspan="2" class="hdr-main">KP BUWEK</th>
+          <th colspan="2" class="hdr-sum">TOTAL</th>
+        </tr>
+        <tr>
+          <th class="hdr-sub">JML/BL</th><th class="hdr-sub">RP</th>
+          <th class="hdr-sub">JML/BL</th><th class="hdr-sub">RP</th>
+          <th class="hdr-sub">JML/BL</th><th class="hdr-sub">RP</th>
+          <th class="hdr-sub">JML/BL</th><th class="hdr-sub">RP</th>
+          <th class="hdr-sum">KET</th><th class="hdr-sum">RP</th>
+        </tr>
+        <tr class="row-total">
+          <td colspan="2">PENDAPATAN KOTOR OUTLET</td>
+          <td class="center">${monthTitle.slice(0, 3)}</td><td class="num">${rev[0]?.omzet || 0}</td>
+          <td class="center">${monthTitle.slice(0, 3)}</td><td class="num">${rev[1]?.omzet || 0}</td>
+          <td class="center">${monthTitle.slice(0, 3)}</td><td class="num">${rev[2]?.omzet || 0}</td>
+          <td class="center">${monthTitle.slice(0, 3)}</td><td class="num">${rev[3]?.omzet || 0}</td>
+          <td class="center">4 OUTLET</td><td class="num">${computed.totalGrossRevenue}</td>
+        </tr>
+        <tr><td colspan="12" class="hdr-sub" style="text-align:left;">UPAH OPERATOR NITROGEN &amp; DIREKTUR (OTOMATIS)</td></tr>
+        ${salaryRowsHtml}
+        <tr class="row-total">
+          <td colspan="10">JUMLAH PEMBAYARAN GAJI KOTOR OPERATOR &amp; DIREKTUR</td>
+          <td class="center">${monthTitle}</td>
+          <td class="num">${computed.totalOperatorSalaries}</td>
+        </tr>
+        <tr><td colspan="12" class="hdr-sub" style="text-align:left;">MATERIAL, RETRIBUSI DAN AKOMODASI</td></tr>
+        ${matRowsHtml}
+        <tr class="row-total">
+          <td colspan="2">JML BAHAN BAKU DLL =</td>
+          <td></td><td class="num">${computed.matPrima}</td>
+          <td></td><td class="num">${computed.matRegency}</td>
+          <td></td><td class="num">${computed.matMelasty}</td>
+          <td></td><td class="num">${computed.matBuwek}</td>
+          <td class="center">+ UMUM ${computed.matShared.toLocaleString("id-ID")}</td>
+          <td class="num">${computed.totalMaterial}</td>
+        </tr>
+        <tr class="row-target"><td colspan="11">TOTAL BIAYA OPERASIONAL 4 OUTLET (${monthTitle})</td><td class="num">${computed.totalOperationalCost}</td></tr>
+        <tr class="row-total"><td colspan="11">SISA PENDAPATAN (${monthTitle})</td><td class="num">${computed.sisaPendapatan}</td></tr>
+        <tr><td colspan="11">PENYUSUTAN ASET / CICILAN HUTANG</td><td class="num">${depreciationAmount}</td></tr>
+        <tr class="row-total"><td colspan="11">KEUNTUNGAN SEBELUM INFAQ</td><td class="num">${computed.profitBeforeInfaq}</td></tr>
+        <tr><td colspan="11">INFAQ 2,5 %</td><td class="num">${computed.infaq25}</td></tr>
+        <tr class="row-pct"><td colspan="11">KEUNTUNGAN BERSIH (${monthTitle})</td><td class="num">${computed.netProfit}</td></tr>
+        ${pnlNote ? `<tr><td colspan="12">Note: ${pnlNote}</td></tr>` : ""}
+      </table>
+    `;
+
+    downloadHtmlExcel(
+      `Rekapitulasi_Pendapatan_vs_Pengeluaran_${selectedMonthStr}.xls`,
+      `P&L ${monthTitle}`,
+      tableHtml
+    );
+  };
+
+  return (
+    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+      <div className="p-5 border-b bg-slate-50/70 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+        <div>
+          <h3 className="font-extrabold text-gray-900 text-base flex items-center gap-2">
+            <Calculator size={19} className="text-emerald-700 shrink-0" />
+            <span>Rekapitulasi Pendapatan vs Pengeluaran 4 Outlet (Otomatis + Gaji + Infaq 2,5%)</span>
+          </h3>
+          <p className="text-xs text-gray-600 mt-0.5 font-medium">
+            Otomatis menarik Pendapatan Kotor 4 Outlet, Gaji/Komisi Operator + Bagi Hasil Shift Malam, Material/Retribusi, hingga Laba Bersih &amp; Excel.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+          <div className="flex items-center gap-1.5 bg-white border border-gray-300 rounded-lg px-2.5 py-1.5">
+            <CalendarDays size={15} className="text-gray-600" />
+            <input
+              type="month"
+              value={selectedMonthStr}
+              onChange={(e) => setSelectedMonthStr(e.target.value)}
+              className="text-xs font-bold text-gray-900 outline-none bg-transparent cursor-pointer"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleSaveCloud}
+            disabled={isSaving}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+          >
+            <Save size={14} />
+            <span>{isSaving ? "Menyimpan..." : "Simpan ke Cloud"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadExcel}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all cursor-pointer"
+          >
+            <Download size={14} />
+            <span>Download Excel (.xls)</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="p-5 space-y-5">
+        {/* Ringkasan 5 Kartu Laba Rugi */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200">
+            <div className="text-[11px] font-bold text-blue-900">Pendapatan Kotor (4 Outlet)</div>
+            <div className="text-lg font-black text-blue-700 mt-1">Rp {computed.totalGrossRevenue.toLocaleString("id-ID")}</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200">
+            <div className="text-[11px] font-bold text-indigo-900">Total Upah (Otomatis)</div>
+            <div className="text-lg font-black text-indigo-700 mt-1">Rp {computed.totalOperatorSalaries.toLocaleString("id-ID")}</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200">
+            <div className="text-[11px] font-bold text-rose-900">Material &amp; Operasional</div>
+            <div className="text-lg font-black text-rose-700 mt-1">Rp {computed.totalMaterial.toLocaleString("id-ID")}</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
+            <div className="text-[11px] font-bold text-amber-900">Infaq Otomatis (2,5%)</div>
+            <div className="text-lg font-black text-amber-700 mt-1">Rp {computed.infaq25.toLocaleString("id-ID")}</div>
+          </div>
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 col-span-2 lg:col-span-1">
+            <div className="text-[11px] font-bold text-emerald-900">Keuntungan Bersih</div>
+            <div className={`text-lg font-black mt-1 ${computed.netProfit >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+              Rp {computed.netProfit.toLocaleString("id-ID")}
+            </div>
+          </div>
+        </div>
+
+        {/* Pendapatan Kotor per 4 Outlet + Upah Otomatis */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="border border-gray-200 rounded-xl overflow-hidden">
+            <div className="px-4 py-2.5 bg-slate-900 text-white text-xs font-extrabold uppercase">
+              A. Pendapatan Kotor Outlet ({monthTitle})
+            </div>
+            <table className="w-full text-xs">
+              <tbody className="divide-y divide-gray-100">
+                {computed.revenueByOutlet.map((o) => (
+                  <tr key={o.key}>
+                    <td className="px-4 py-2.5 font-bold text-gray-800">{o.label}</td>
+                    <td className="px-4 py-2.5 text-right font-mono font-black text-blue-700">
+                      Rp {o.omzet.toLocaleString("id-ID")}
+                    </td>
+                  </tr>
+                ))}
+                <tr className="bg-blue-50 font-black">
+                  <td className="px-4 py-2.5 text-blue-950">TOTAL 4 OUTLET</td>
+                  <td className="px-4 py-2.5 text-right font-mono text-blue-900">
+                    Rp {computed.totalGrossRevenue.toLocaleString("id-ID")}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="border border-gray-200 rounded-xl overflow-hidden">
+            <div className="px-4 py-2.5 bg-slate-900 text-white text-xs font-extrabold uppercase">
+              B. Upah Operator &amp; Direktur (Tarik Otomatis)
+            </div>
+            <table className="w-full text-xs">
+              <tbody className="divide-y divide-gray-100">
+                <tr>
+                  <td className="px-4 py-2 font-bold text-gray-800">GAJI DIREKTUR</td>
+                  <td className="px-4 py-1.5 text-right">
+                    <input
+                      type="number"
+                      value={directorSalary}
+                      onChange={(e) => setDirectorSalary(Number(e.target.value) || 0)}
+                      className="w-32 text-right font-mono font-bold border border-gray-300 rounded px-2 py-1 text-xs"
+                    />
+                  </td>
+                </tr>
+                {computed.autoSalaries.map((s) => (
+                  <tr key={s.id}>
+                    <td className="px-4 py-2 font-semibold text-gray-800">
+                      {s.name} <span className="text-[10px] text-gray-500">({s.branch})</span>
+                    </td>
+                    <td className="px-4 py-2 text-right font-mono font-bold text-gray-900">
+                      Rp {s.amount.toLocaleString("id-ID")}
+                    </td>
+                  </tr>
+                ))}
+                <tr className="bg-indigo-50 font-black">
+                  <td className="px-4 py-2.5 text-indigo-950">TOTAL UPAH KOTOR</td>
+                  <td className="px-4 py-2.5 text-right font-mono text-indigo-900">
+                    Rp {computed.totalOperatorSalaries.toLocaleString("id-ID")}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* C. Material, Retribusi & Akomodasi per 4 Outlet */}
+        <div className="border border-gray-200 rounded-xl overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-900 text-white font-extrabold text-[10px] uppercase">
+                <th className="px-3 py-2.5 border border-slate-700">Item Material / Retribusi</th>
+                <th className="px-2 py-2.5 border border-slate-700 text-right">Graha Prima (Rp)</th>
+                <th className="px-2 py-2.5 border border-slate-700 text-right">Regensi (Rp)</th>
+                <th className="px-2 py-2.5 border border-slate-700 text-right">Graha Melasti (Rp)</th>
+                <th className="px-2 py-2.5 border border-slate-700 text-right">Kp Buwek (Rp)</th>
+                <th className="px-2 py-2.5 border border-slate-700 text-right">Umum / Pusat (Rp)</th>
+                <th className="px-2 py-2.5 border border-slate-700 text-right bg-amber-500 text-slate-950">Total</th>
+                <th className="px-2 py-2.5 border border-slate-700 text-center">Hapus</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {expenseRows.map((r) => {
+                const rowSum =
+                  (Number(r.primaRp) || 0) +
+                  (Number(r.regencyRp) || 0) +
+                  (Number(r.melastyRp) || 0) +
+                  (Number(r.buwekRp) || 0) +
+                  (Number(r.sharedRp) || 0);
+                return (
+                  <tr key={r.id} className="hover:bg-slate-50">
+                    <td className="px-3 py-1.5 font-bold text-gray-800 whitespace-nowrap">{r.name}</td>
+                    {(["primaRp", "regencyRp", "melastyRp", "buwekRp", "sharedRp"] as const).map((field) => (
+                      <td key={field} className="px-1.5 py-1.5 text-right">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={r[field] ? Number(r[field]).toLocaleString("id-ID") : "0"}
+                          onChange={(e) => updateRowCell(r.id, field, e.target.value)}
+                          className="w-24 text-right font-mono text-xs border border-gray-200 rounded px-1.5 py-1 focus:border-blue-500 outline-none"
+                        />
+                      </td>
+                    ))}
+                    <td className="px-2 py-1.5 text-right font-mono font-extrabold text-slate-900 bg-amber-50/40">
+                      Rp {rowSum.toLocaleString("id-ID")}
+                    </td>
+                    <td className="px-2 py-1.5 text-center">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRow(r.id)}
+                        className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer"
+                        title="Hapus baris"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot className="bg-slate-100 font-extrabold text-slate-900">
+              <tr>
+                <td className="px-3 py-2.5">JML BAHAN BAKU DLL =</td>
+                <td className="px-2 py-2.5 text-right font-mono">Rp {computed.matPrima.toLocaleString("id-ID")}</td>
+                <td className="px-2 py-2.5 text-right font-mono">Rp {computed.matRegency.toLocaleString("id-ID")}</td>
+                <td className="px-2 py-2.5 text-right font-mono">Rp {computed.matMelasty.toLocaleString("id-ID")}</td>
+                <td className="px-2 py-2.5 text-right font-mono">Rp {computed.matBuwek.toLocaleString("id-ID")}</td>
+                <td className="px-2 py-2.5 text-right font-mono">Rp {computed.matShared.toLocaleString("id-ID")}</td>
+                <td className="px-2 py-2.5 text-right font-mono bg-amber-100">Rp {computed.totalMaterial.toLocaleString("id-ID")}</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        {/* Form Tambah Pos Pengeluaran + Penyusutan */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-end">
+          <form onSubmit={handleAddRow} className="flex flex-wrap items-center gap-2 bg-gray-50 p-3 rounded-xl border border-gray-200">
+            <input
+              type="text"
+              placeholder="Nama item (misal: LEM BAN)"
+              value={newItemName}
+              onChange={(e) => setNewItemName(e.target.value)}
+              className="flex-1 min-w-[140px] px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white"
+            />
+            <select
+              value={newItemBranch}
+              onChange={(e) => setNewItemBranch(e.target.value as any)}
+              className="px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white font-semibold"
+            >
+              <option value="shared">Umum / Pusat</option>
+              <option value="prima">Graha Prima</option>
+              <option value="regency">Regensi</option>
+              <option value="melasty">Graha Melasti</option>
+              <option value="buwek">Kp Buwek</option>
+            </select>
+            <input
+              type="text"
+              placeholder="Qty"
+              value={newItemQty}
+              onChange={(e) => setNewItemQty(e.target.value)}
+              className="w-16 px-2 py-1.5 text-xs border border-gray-300 rounded-lg bg-white text-center"
+            />
+            <input
+              type="number"
+              placeholder="Rp"
+              value={newItemRp}
+              onChange={(e) => setNewItemRp(e.target.value)}
+              className="w-28 px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 hover:bg-black text-white rounded-lg text-xs font-bold cursor-pointer"
+            >
+              <Plus size={13} />
+              <span>Tambah</span>
+            </button>
+          </form>
+
+          <div className="flex flex-wrap items-center gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
+            <div className="flex-1 min-w-[160px]">
+              <label className="block text-[10px] font-bold text-gray-600 uppercase mb-0.5">
+                Penyusutan Aset / Hutang (Rp)
+              </label>
+              <input
+                type="number"
+                value={depreciationAmount}
+                onChange={(e) => setDepreciationAmount(Number(e.target.value) || 0)}
+                className="w-full px-2.5 py-1.5 text-xs font-mono font-bold border border-gray-300 rounded-lg bg-white"
+              />
+            </div>
+            <div className="flex-1 min-w-[180px]">
+              <label className="block text-[10px] font-bold text-gray-600 uppercase mb-0.5">
+                Catatan (Opsional)
+              </label>
+              <input
+                type="text"
+                placeholder="Misal: Penyusutan Aset 5 Tahun"
+                value={pnlNote}
+                onChange={(e) => setPnlNote(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white"
+              />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

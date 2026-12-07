@@ -70,6 +70,7 @@ import {
 import {
   DailyOutletComparisonMatrixCard,
   MonthlyMonitoringMatrixCard,
+  MonthlyProfitLossMatrixCard,
 } from "@/components/OwnerMatrixReports";
 
 type PeriodType = "today" | "yesterday" | "7days" | "month" | "year" | "1year" | "2years" | "3years" | "4years" | "5years";
@@ -3322,6 +3323,13 @@ export default function OwnerDashboard() {
 
                {/* Matriks Perbandingan Pendapatan Outlet Per Hari (Tanggal 1-31) + Download Excel */}
                <DailyOutletComparisonMatrixCard rawTransactions={rawTransactions} />
+
+               {/* Rekapitulasi Pendapatan vs Pengeluaran 4 Outlet (Otomatis + Gaji + Infaq 2,5% + Download Excel) */}
+               <MonthlyProfitLossMatrixCard
+                 rawTransactions={rawTransactions}
+                 operators={operators}
+                 kpiSettings={kpiSettings}
+               />
 
                {/* Tabel Riwayat Transaksi Penjualan Lengkap */}
                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
