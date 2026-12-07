@@ -67,6 +67,10 @@ import {
   PendapatanVsOperasionalCard,
   ThreeMonthComparisonCard,
 } from "@/components/OwnerOperationalModules";
+import {
+  DailyOutletComparisonMatrixCard,
+  MonthlyMonitoringMatrixCard,
+} from "@/components/OwnerMatrixReports";
 
 type PeriodType = "today" | "yesterday" | "7days" | "month" | "year" | "1year" | "2years" | "3years" | "4years" | "5years";
 
@@ -3312,6 +3316,12 @@ export default function OwnerDashboard() {
                  grossRevenue={stats.omzet}
                  periodLabel={getPeriodLabel(selectedPeriod)}
                />
+
+               {/* Matriks Monitoring Pendapatan & Nitrogen Bulanan (Tanggal 1-31) + Download Excel */}
+               <MonthlyMonitoringMatrixCard rawTransactions={rawTransactions} />
+
+               {/* Matriks Perbandingan Pendapatan Outlet Per Hari (Tanggal 1-31) + Download Excel */}
+               <DailyOutletComparisonMatrixCard rawTransactions={rawTransactions} />
 
                {/* Tabel Riwayat Transaksi Penjualan Lengkap */}
                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
