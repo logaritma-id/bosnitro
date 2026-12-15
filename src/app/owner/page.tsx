@@ -41,7 +41,8 @@ import {
   Sparkles,
   HelpCircle,
   Edit3,
-  ShieldCheck
+  ShieldCheck,
+  Video
 } from "lucide-react";
 import { 
   getProducts, 
@@ -58,6 +59,7 @@ import {
   KPISettings 
 } from "../../lib/localDb";
 import { supabase } from "@/lib/supabase";
+import LiveGrid from "@/components/CCTV/LiveGrid";
 
 // Helper untuk filter rentang tanggal/hari
 const isWithinPeriod = (dateInput: string | Date | undefined, period: "today" | "yesterday" | "7days" | "month") => {
@@ -129,7 +131,7 @@ export default function OwnerDashboard() {
   const [selectedPeriod, setSelectedPeriod] = useState<"today" | "yesterday" | "7days" | "month">("today");
   const [selectedSnapshot, setSelectedSnapshot] = useState<string | null>(null);
   const [selectedFraudModal, setSelectedFraudModal] = useState<any | null>(null);
-  const [auditView, setAuditView] = useState<"cctv" | "fraud">("cctv");
+  const [auditView, setAuditView] = useState<"cctv" | "live" | "fraud">("cctv");
   const [auditSearch, setAuditSearch] = useState("");
   const [todayLabel, setTodayLabel] = useState("");
   
@@ -1651,6 +1653,14 @@ export default function OwnerDashboard() {
                 </div>
                 <div className="flex items-center space-x-2 w-full sm:w-auto">
                   <button 
+                    onClick={() => setAuditView("live")}
+                    className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center space-x-1.5 ${auditView === "live" ? "bg-red-600 text-white shadow-sm" : "bg-red-50 text-red-700 border border-red-200 hover:bg-red-100"}`}
+                    title="Pantau kamera CCTV secara live"
+                  >
+                    <Video size={14} />
+                    <span>Live CCTV</span>
+                  </button>
+                  <button 
                     onClick={() => setAuditView("cctv")}
                     className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center space-x-1.5 ${auditView === "cctv" ? "bg-slate-900 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
                   >
@@ -1699,7 +1709,9 @@ export default function OwnerDashboard() {
                 </div>
               </div>
 
-              {auditView === "cctv" ? (
+              {auditView === "live" ? (
+                <LiveGrid />
+              ) : auditView === "cctv" ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
                   {filteredAuditSnapshots.map((snap, i) => (
                     <div key={snap.id || i} onClick={() => setSelectedSnapshot(snap.img || snap.url)} className="bg-white rounded-2xl overflow-hidden border-2 border-gray-200 shadow-sm hover:shadow-lg transition-all group cursor-pointer relative flex flex-col justify-between">

@@ -45,15 +45,9 @@ export async function connectPrinter(): Promise<boolean> {
     }
 }
 
-export async function printReceipt(cart: any[], total: number) {
-    let text = "=== ALKAHFI POS ===\n\n";
-    cart.forEach(item => {
-        text += `${item.name}\n${item.qty} x Rp ${item.price} = Rp ${item.qty * item.price}\n`;
-    });
-    text += "-------------------\n";
-    text += `TOTAL: Rp ${total}\n\n`;
-    text += "Terima Kasih\n\n\n\n";
+export type PrintResult = "bluetooth" | "rawbt" | "none";
 
+async function sendText(text: string): Promise<PrintResult> {
     // 1. Silent Auto-Print via Web Bluetooth (jika tersambung)
     if (activePrinterDevice && activePrinterDevice.gatt?.connected) {
         try {
@@ -65,7 +59,7 @@ export async function printReceipt(cart: any[], total: number) {
             } else {
                 console.log("Mode Simulasi: Struk dikirim ke Printer Bluetooth (Karakteristik tidak spesifik).");
             }
-            return; // Selesai mencetak tanpa popup
+            return "bluetooth";
         } catch (error) {
             console.error("Gagal mengirim bytes ke printer:", error);
             // Lanjut ke fallback jika gagal write
@@ -78,8 +72,35 @@ export async function printReceipt(cart: any[], total: number) {
         console.log("Web Bluetooth terputus/gagal. Fallback ke RawBT Intent...");
         const rawBtUrl = `intent:${encodeURI(text)}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
         window.location.href = rawBtUrl;
-        return;
+        return "rawbt";
     }
 
     console.warn("Tidak ada printer tersambung dan bukan Android. Lewati cetak struk.");
+    return "none";
+}
+
+export async function printReceipt(cart: any[], total: number) {
+    let text = "=== ALKAHFI POS ===\n\n";
+    cart.forEach(item => {
+        text += `${item.name}\n${item.qty} x Rp ${item.price} = Rp ${item.qty * item.price}\n`;
+    });
+    text += "-------------------\n";
+    text += `TOTAL: Rp ${total}\n\n`;
+    text += "Terima Kasih\n\n\n\n";
+
+    return sendText(text);
+}
+
+export async function printTestPage(): Promise<PrintResult> {
+    const now = new Date().toLocaleString("id-ID", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit",
+    });
+    const text = "=== TES PRINTER ===\n\n"
+        + "Al-Kahfi POS\n"
+        + `${now}\n`
+        + "-------------------\n"
+        + "Jika struk ini tercetak,\nprinter siap dipakai.\n\n\n\n";
+
+    return sendText(text);
 }
