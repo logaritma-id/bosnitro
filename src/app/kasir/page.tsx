@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { uploadSnapshot } from "@/lib/cloudinary";
-import { printReceipt, printTestPage, connectPrinter, activePrinterDevice } from "@/lib/print";
+import { printReceipt, printTestPage, connectPrinter, activePrinterDevice, getPrinterDiagnostics } from "@/lib/print";
 import { Camera, Printer, ShoppingCart, Info, ScanLine, User, MapPin, Wifi, Bluetooth, Plus, Minus, Trash2, XCircle, RefreshCcw, Video, ChevronLeft, ChevronRight, Wrench, CheckCircle, Lock, Unlock, LogOut } from "lucide-react";
 
 import { getProducts, saveProducts, getOperators, saveOperators, getBranches, saveBranches, getCustomers, saveCustomers } from "@/lib/localDb";
@@ -162,9 +162,10 @@ export default function KasirPage() {
       return;
     }
     const res = await printTestPage();
-    if (res === "bluetooth") setPrinterTestMsg("Tes struk dikirim ke printer.");
-    else if (res === "rawbt") setPrinterTestMsg("Tes struk diteruskan ke RawBT...");
-    else setPrinterTestMsg("Printer tidak tersedia di perangkat ini.");
+    const info = getPrinterDiagnostics();
+    if (res === "bluetooth") setPrinterTestMsg(`Tes struk dikirim ke printer. ${info}`);
+    else if (res === "rawbt") setPrinterTestMsg(`Bluetooth tidak bisa menulis — struk diteruskan ke RawBT. ${info}`);
+    else setPrinterTestMsg(`Printer tidak tersedia di perangkat ini. ${info}`);
   };
 
   // Cek Status Real Perangkat IoT dari Database Supabase (branch_devices)
