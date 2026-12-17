@@ -104,3 +104,30 @@ Merge kedua garis di branch **`feat/restore-report-spv`** (bukan `main`), dengan
 - **Next.js 16.4.0 memunculkan security advisory** (`SecurityFatalError` di `next build`/`next dev`). Sifatnya *nudge* dari Next, bukan error kode: build pertama berhenti setelah kompilasi+prerender sukses, dan **retry langsung sukses `EXIT=0`**. Disarankan upgrade Next.js (belum dijalankan, menunggu keputusan Kang Baim).
 - `scripts/test_telegram_bot.mjs` (modifikasi lama di working tree) **tidak** ikut di-commit.
 - Remote lokal `scratchrepo` ditambahkan di repo ini hanya untuk keperluan fetch/merge (path ke `C:\Users\USER\.gemini\antigravity\scratch\bosnitro`), tidak di-push.
+
+---
+
+## 2026-12-17 (lanjutan) — Edit & Hapus ITEM pada kartu "Monitoring Stok Gudang Pusat & Mutasi Drop ke Cabang"
+
+Koreksi sasaran: aksi Edit/Hapus yang diminta Kang Baim adalah pada **tabel stok gudang pusat**
+(`WarehouseStockCard`), bukan tabel Master Produk. Sebelumnya (`8cbf36a`) aksi Edit/Hapus ditambahkan ke
+tabel Master Data Produk & Stok — itu tetap dipertahankan.
+
+### Yang ditambahkan (`src/components/OwnerStockMarketingModules.tsx`)
+- Kolom **Aksi** baru di tabel gudang pusat dengan tombol **Edit** (biru) dan **Hapus** (merah) per baris material.
+- **Modal Edit Item Gudang Pusat**: ubah Nama Material, Satuan, Stok Gudang Pusat, dan Min. Stok (batas restok).
+- **Modal konfirmasi Hapus**: menyebut nama + stok + satuan item; riwayat mutasi tidak ikut terhapus.
+- Semua perubahan disimpan lewat `persistWarehouse()` → localStorage `alkahfi_warehouse_stock` **dan** sinkron ke
+  Supabase (`transactions`, `payment_status = SYSTEM_CONFIG_WAREHOUSE`) sehingga semua perangkat owner ikut ter-update.
+- Bila item yang dihapus sedang dipilih di form Mutasi, pilihan otomatis dipindah ke item pertama yang tersisa.
+- Banner notifikasi sukses/gagal (auto-hilang 4 detik) di atas tabel.
+
+### Hasil uji lokal
+| Uji | Hasil |
+| --- | --- |
+| `npm run build` (retry sekali karena nudge Next) | ✅ **PASS** — `Compiled 10.3s`, `Finished TypeScript 4.0s`, `EXIT=0` |
+| Kolom **AKSI** di tabel gudang pusat | ✅ header AKSI + tombol Edit & Hapus di **8 baris** (TABUNG NITROGEN CADANGAN … TUTUP PENTIL), tidak terpotong (cek screenshot) |
+| Tambah item uji `ZZ TEST GUDANG` lalu **Edit** → stok 7, min stok 9 | ✅ modal Edit Item Gudang Pusat muncul, tersimpan: baris jadi `7 … Perlu Restok`, banner "Item \"ZZ TEST GUDANG\" berhasil diperbarui." |
+| **Hapus** item uji → modal konfirmasi | ✅ modal "Hapus Item Gudang?" menyebut `ZZ TEST GUDANG (7 Pcs)`, tombol Batal / Ya, Hapus |
+| Konfirmasi hapus + reload | ✅ baris uji hilang, tetap hilang setelah reload (tersimpan di localStorage + Supabase `SYSTEM_CONFIG_WAREHOUSE`) |
+| Integritas data | ✅ 8 material asli utuh, hanya item uji yang terhapus |

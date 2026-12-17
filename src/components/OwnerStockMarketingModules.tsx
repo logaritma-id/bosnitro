@@ -7,10 +7,12 @@ import {
   Megaphone,
   MessageCircle,
   PackageCheck,
+  Pencil,
   Plus,
   Save,
   Trash2,
   Warehouse,
+  X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
@@ -62,6 +64,10 @@ export function WarehouseStockCard({
   const [newItemName, setNewItemName] = useState("");
   const [newItemUnit, setNewItemUnit] = useState("Pcs");
   const [isSaving, setIsSaving] = useState(false);
+  const [editItem, setEditItem] = useState<WarehouseItem | null>(null);
+  const [editForm, setEditForm] = useState({ name: "", unit: "", centralStock: "0", minStock: "0" });
+  const [deleteTarget, setDeleteTarget] = useState<WarehouseItem | null>(null);
+  const [actionMsg, setActionMsg] = useState<{ msg: string; type: "success" | "error" } | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -172,6 +178,59 @@ export function WarehouseStockCard({
     setNewItemName("");
     await persistWarehouse(next, mutations);
   };
+
+  // --- EDIT & HAPUS ITEM GUDANG PUSAT ---
+  const openEditItem = (it: WarehouseItem) => {
+    setEditItem(it);
+    setEditForm({
+      name: it.name,
+      unit: it.unit,
+      centralStock: String(it.centralStock),
+      minStock: String(it.minStock),
+    });
+  };
+
+  const handleSaveEditItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editItem) return;
+    const name = editForm.name.trim().toUpperCase();
+    if (!name) {
+      setActionMsg({ msg: "Nama material tidak boleh kosong.", type: "error" });
+      return;
+    }
+    const nextItems = items.map((it) =>
+      it.id === editItem.id
+        ? {
+            ...it,
+            name,
+            unit: editForm.unit.trim() || it.unit,
+            centralStock: Math.max(0, Number(editForm.centralStock) || 0),
+            minStock: Math.max(0, Number(editForm.minStock) || 0),
+          }
+        : it
+    );
+    await persistWarehouse(nextItems, mutations);
+    setEditItem(null);
+    setActionMsg({ msg: `Item "${name}" berhasil diperbarui.`, type: "success" });
+  };
+
+  const handleDeleteItem = async () => {
+    if (!deleteTarget) return;
+    const nextItems = items.filter((it) => it.id !== deleteTarget.id);
+    await persistWarehouse(nextItems, mutations);
+    if (selectedItemId === deleteTarget.id) {
+      setSelectedItemId(nextItems[0]?.id || "");
+    }
+    setActionMsg({ msg: `Item "${deleteTarget.name}" dihapus dari gudang pusat.`, type: "success" });
+    setDeleteTarget(null);
+  };
+
+  // Notifikasi aksi auto-hilang setelah 4 detik
+  useEffect(() => {
+    if (!actionMsg) return;
+    const timer = setTimeout(() => setActionMsg(null), 4000);
+    return () => clearTimeout(timer);
+  }, [actionMsg]);
 
   const handleDownloadExcel = () => {
     const rowsHtml = items
@@ -315,6 +374,26 @@ export function WarehouseStockCard({
           </button>
         </form>
 
+        {actionMsg && (
+          <div
+            className={`mx-1 px-3.5 py-2.5 rounded-xl text-xs font-bold border flex items-center gap-2 ${
+              actionMsg.type === "error"
+                ? "bg-rose-50 text-rose-700 border-rose-200"
+                : "bg-emerald-50 text-emerald-700 border-emerald-200"
+            }`}
+          >
+            <span>{actionMsg.msg}</span>
+            <button
+              type="button"
+              onClick={() => setActionMsg(null)}
+              className="ml-auto opacity-60 hover:opacity-100 cursor-pointer"
+              title="Tutup notifikasi"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
+
         {/* Tabel Stok Gudang vs Drop Outlet */}
         <div className="overflow-x-auto border border-gray-200 rounded-xl">
           <table className="w-full text-left border-collapse text-xs">
@@ -328,6 +407,7 @@ export function WarehouseStockCard({
                 <th className="px-3 py-2.5 text-right">Drop Melasti</th>
                 <th className="px-3 py-2.5 text-right">Drop Buwek</th>
                 <th className="px-3 py-2.5 text-center">Status</th>
+                <th className="px-3 py-2.5 text-center">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -352,6 +432,26 @@ export function WarehouseStockCard({
                       >
                         {isLow ? "Perlu Restok" : "Aman"}
                       </span>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditItem(it)}
+                          title={`Edit ${it.name}`}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 font-bold text-[11px] cursor-pointer"
+                        >
+                          <Pencil size={12} /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(it)}
+                          title={`Hapus ${it.name}`}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 font-bold text-[11px] cursor-pointer"
+                        >
+                          <Trash2 size={12} /> Hapus
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -407,6 +507,128 @@ export function WarehouseStockCard({
           </div>
         </div>
       </div>
+
+      {/* MODAL EDIT ITEM GUDANG PUSAT */}
+      {editItem && (
+        <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveEditItem}
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-gray-200 overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-slate-50">
+              <h3 className="font-extrabold text-base text-gray-900">Edit Item Gudang Pusat</h3>
+              <button
+                type="button"
+                onClick={() => setEditItem(null)}
+                className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg cursor-pointer"
+                title="Tutup"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <div>
+                <label className="block text-[11px] font-extrabold text-gray-700 uppercase mb-1">Nama Material</label>
+                <input
+                  type="text"
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                  className="w-full px-3 py-2 text-sm font-bold border-2 border-gray-300 rounded-lg outline-none focus:border-blue-500 bg-white text-gray-900"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-extrabold text-gray-700 uppercase mb-1">Satuan</label>
+                  <input
+                    type="text"
+                    value={editForm.unit}
+                    onChange={(e) => setEditForm({ ...editForm, unit: e.target.value })}
+                    className="w-full px-3 py-2 text-sm font-bold border-2 border-gray-300 rounded-lg outline-none focus:border-blue-500 bg-white text-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-extrabold text-gray-700 uppercase mb-1">Stok Gudang Pusat</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editForm.centralStock}
+                    onChange={(e) => setEditForm({ ...editForm, centralStock: e.target.value })}
+                    className="w-full px-3 py-2 text-sm font-black border-2 border-gray-300 rounded-lg outline-none focus:border-blue-500 bg-white text-gray-900"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-extrabold text-gray-700 uppercase mb-1">Min. Stok (Batas Restok)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editForm.minStock}
+                  onChange={(e) => setEditForm({ ...editForm, minStock: e.target.value })}
+                  className="w-full px-3 py-2 text-sm font-bold border-2 border-gray-300 rounded-lg outline-none focus:border-blue-500 bg-white text-gray-900"
+                />
+                <p className="text-[10px] text-gray-500 mt-1">
+                  Status akan menjadi "Perlu Restok" bila stok gudang pusat ≤ batas ini.
+                </p>
+              </div>
+            </div>
+            <div className="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditItem(null)}
+                disabled={isSaving}
+                className="px-4 py-2 font-bold text-gray-700 bg-gray-200 hover:bg-gray-300 rounded-lg text-sm cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="px-4 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg text-sm cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                <Save size={14} /> {isSaving ? "Menyimpan..." : "Simpan Perubahan"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL KONFIRMASI HAPUS ITEM GUDANG PUSAT */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-gray-200 overflow-hidden">
+            <div className="p-5 flex items-start gap-3">
+              <div className="p-2.5 bg-red-100 text-red-600 rounded-xl shrink-0">
+                <Trash2 size={20} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-extrabold text-lg text-gray-900">Hapus Item Gudang?</h3>
+                <p className="text-sm text-gray-600 mt-1 break-words">
+                  <b>{deleteTarget.name}</b> ({deleteTarget.centralStock} {deleteTarget.unit}) akan dihapus dari daftar gudang pusat.
+                  Riwayat mutasi yang sudah tercatat tidak ikut terhapus.
+                </p>
+              </div>
+            </div>
+            <div className="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={isSaving}
+                className="px-4 py-2 font-bold text-gray-700 bg-gray-200 hover:bg-gray-300 rounded-lg text-sm cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteItem}
+                disabled={isSaving}
+                className="px-4 py-2 font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg text-sm cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                <Trash2 size={14} /> {isSaving ? "Menghapus..." : "Ya, Hapus"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
