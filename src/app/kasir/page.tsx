@@ -3,11 +3,14 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { uploadSnapshot } from "@/lib/cloudinary";
-import { printReceipt, connectPrinter, activePrinterDevice } from "@/lib/print";
+import { printReceipt, printTestPage, connectPrinter, activePrinterDevice, getPrinterDiagnostics } from "@/lib/print";
 import { Camera, Printer, ShoppingCart, Info, ScanLine, User, MapPin, Wifi, Bluetooth, Plus, Minus, Trash2, XCircle, RefreshCcw, Video, ChevronLeft, ChevronRight, Wrench, CheckCircle, Lock, Unlock, LogOut, ClipboardList } from "lucide-react";
 
 import { getProducts, saveProducts, ensureOfficialProducts, getOperators, saveOperators, ensureOfficialOperators, getBranches, saveBranches, getCustomers, saveCustomers } from "@/lib/localDb";
 import { SpvExpenseChecklistModal } from "@/components/SpvExpenseChecklistModal";
+import LivePlayer from "@/components/CCTV/LivePlayer";
+import { cctvConfigured } from "@/lib/cctv";
+import { captureTransactionProof } from "@/lib/cctv-proof";
 
 type Product = {
   id: string | number;
@@ -23,6 +26,8 @@ export default function KasirPage() {
   const [cart, setCart] = useState<(Product & { qty: number })[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
+  const [showLiveCctv, setShowLiveCctv] = useState(false);
+  const cctvVideoRef = useRef<HTMLVideoElement | null>(null);
   const [barcodeInput, setBarcodeInput] = useState("");
   
   // Mobile View State
@@ -52,6 +57,7 @@ export default function KasirPage() {
   const [cashReceived, setCashReceived] = useState<number>(0);
   const [customerPlat, setCustomerPlat] = useState<string>("");
   const [printerConnected, setPrinterConnected] = useState(false);
+  const [printerTestMsg, setPrinterTestMsg] = useState<string | null>(null);
   const [iotStatus, setIotStatus] = useState<"Online" | "Offline">("Offline");
   const [showIotPrompt, setShowIotPrompt] = useState(false);
   const [showIgnoreReason, setShowIgnoreReason] = useState(false);
@@ -182,6 +188,25 @@ export default function KasirPage() {
   const handleConnectPrinter = async () => {
     const success = await connectPrinter();
     setPrinterConnected(success);
+  };
+
+  // Tes printer manual — bisa dipakai sebelum login / buka shift
+  const handleTestPrinter = async () => {
+    setPrinterTestMsg("Menyiapkan printer...");
+    let connected = !!(activePrinterDevice && activePrinterDevice.gatt?.connected);
+    if (!connected) {
+      connected = await connectPrinter();
+      setPrinterConnected(connected);
+    }
+    if (!connected) {
+      setPrinterTestMsg("Printer belum terhubung. Aktifkan Bluetooth lalu pilih printer.");
+      return;
+    }
+    const res = await printTestPage();
+    const info = getPrinterDiagnostics();
+    if (res === "bluetooth") setPrinterTestMsg(`Tes struk dikirim ke printer. ${info}`);
+    else if (res === "rawbt") setPrinterTestMsg(`Bluetooth tidak bisa menulis — struk diteruskan ke RawBT. ${info}`);
+    else setPrinterTestMsg(`Printer tidak tersedia di perangkat ini. ${info}`);
   };
 
   // Cek Status Real Perangkat IoT dari Database Supabase (branch_devices)
@@ -549,10 +574,33 @@ export default function KasirPage() {
 
   const isCekBocorCart = cart.some(isCekBocorItem);
 
+  // Bukti transaksi dari CCTV: tidak memblokir transaksi, hasil di-update setelah insert.
+  // delayMs dipakai untuk transaksi nitrogen: gambar diambil beberapa saat SETELAH katup
+  // dibuka, supaya yang terekam adalah aktivitasnya, bukan ruang sebelum tombol ditekan.
+  const captureTransactionProofAsync = (trxId: string, delayMs = 0) => {
+    if (!cctvConfigured()) return;
+    (async () => {
+      if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
+      try {
+        const dataUrl = await captureTransactionProof("kasir", cctvVideoRef.current, 1500);
+        if (!dataUrl) return;
+        const photoUrl = await uploadSnapshot(dataUrl);
+        if (photoUrl) {
+          await supabase.from("transactions").update({ snapshot_url: photoUrl }).eq("id", trxId);
+        }
+      } catch (err) {
+        console.error("Snapshot CCTV gagal:", err);
+      }
+    })();
+  };
+
   const handleStartPengerjaan = async () => {
     if (cart.length === 0) return;
     setIsProcessing(true);
     
+    let proofTrxId: string | null = null;
+    let valveOpened = false;
+
     try {
       let snapshotUrl = "";
       // Untuk transaksi Cek Bocor (Rp 0), ambil foto bukti kamera sebagai audit anti-fraud
@@ -582,6 +630,7 @@ export default function KasirPage() {
           
         if (trxError) throw trxError;
         setPendingTrxId(trxData.id);
+        proofTrxId = trxData.id;
 
         // Hanya picu katup solenoid jika keranjang berisi layanan Nitrogen
         if (nitrogenQty > 0) {
@@ -594,10 +643,17 @@ export default function KasirPage() {
               updated_at: new Date().toISOString()
             })
             .eq('device_code', 'NITRO-01');
+          valveOpened = true;
         }
       } else {
         console.log("ℹ️ Mode Demo: Transaksi disimpan lokal sebagai PENDING.");
         setPendingTrxId("demo-trx-id");
+      }
+
+      // Bukti CCTV diambil SEKALI per transaksi: nitrogen setelah katup terbuka,
+      // transaksi biasa langsung saat tombol ditekan. Tidak memblokir kasir.
+      if (proofTrxId && proofTrxId !== "demo-trx-id") {
+        captureTransactionProofAsync(proofTrxId, valveOpened ? 1200 : 0);
       }
 
       setIsValveStoppedManually(false);
@@ -859,6 +915,23 @@ export default function KasirPage() {
     setCashReceived(Number(val));
   };
 
+  // Tombol tes printer (dipakai di layar Login & Buka Shift, sebelum kasir aktif)
+  const testPrinterBox = (
+    <div className="mt-6 pt-5 border-t border-gray-100">
+      <button
+        type="button"
+        onClick={handleTestPrinter}
+        className="w-full py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-2xl text-sm flex items-center justify-center gap-2 transition-colors"
+      >
+        <Printer size={16} />
+        <span>Tes Printer</span>
+      </button>
+      {printerTestMsg && (
+        <p className="mt-2 text-xs font-semibold text-gray-600">{printerTestMsg}</p>
+      )}
+    </div>
+  );
+
   if (appState === "login") {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4 touch-manipulation">
@@ -942,6 +1015,7 @@ export default function KasirPage() {
               {isProcessing ? <span className="animate-pulse">Memverifikasi...</span> : <span>MASUK &amp; ABSEN</span>}
             </button>
           </form>
+          {testPrinterBox}
         </div>
       </div>
     );
@@ -994,6 +1068,7 @@ export default function KasirPage() {
               MULAI BEKERJA
             </button>
           </form>
+          {testPrinterBox}
         </div>
       </div>
     );
@@ -1129,6 +1204,15 @@ export default function KasirPage() {
             <Video size={14} />
             <span>Cam: {cameraStatus}</span>
           </div>
+          {/* Tombol Live CCTV lokasi */}
+          <button
+            onClick={() => setShowLiveCctv(v => !v)}
+            className={`shrink-0 flex items-center space-x-1 px-2.5 py-1 rounded-full text-[11px] md:text-sm font-semibold transition-all ${showLiveCctv ? 'bg-red-600 text-white shadow-sm' : 'bg-white/15 text-white hover:bg-white/25'}`}
+            title="Tampilkan kamera CCTV live"
+          >
+            <Video size={12} className="md:w-[14px] md:h-[14px]" />
+            <span>CCTV Live</span>
+          </button>
           {/* Status IoT */}
           <div className={`shrink-0 flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs md:text-sm font-semibold ${iotStatus === 'Online' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
             <Wifi size={14} />
@@ -1144,6 +1228,16 @@ export default function KasirPage() {
           </button>
         </div>
       </header>
+      {/* Live CCTV mengambang (kamera kasir) */}
+      {showLiveCctv && (
+        <div className="fixed bottom-3 right-3 z-40 w-[min(92vw,340px)] rounded-xl overflow-hidden shadow-2xl border-2 border-white/20 bg-black">
+          <LivePlayer cam="kasir" label="Kamera Kasir" className="w-full aspect-video" videoRef={cctvVideoRef} />
+          <div className="flex items-center justify-between px-2 py-1.5 bg-slate-900">
+            <span className="text-[10px] font-bold text-slate-300 uppercase tracking-wide">Pemantauan Lokasi</span>
+            <button onClick={() => setShowLiveCctv(false)} className="text-[10px] font-bold text-white/80 hover:text-white">Tutup</button>
+          </div>
+        </div>
+      )}
 
       {/* Main Content Area - Side-by-side Desktop & Tablet Layout */}
       <div className="flex-1 flex flex-row overflow-hidden relative">

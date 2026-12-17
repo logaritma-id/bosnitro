@@ -388,10 +388,10 @@ export function MonthlyMonitoringMatrixCard({
         <div>
           <h3 className="font-extrabold text-gray-900 text-base flex items-center gap-2">
             <FileSpreadsheet size={19} className="text-blue-700 shrink-0" />
-            <span>Monitoring Pendapatan &amp; Nitrogen Bulanan (Tanggal 1â€“31)</span>
+            <span>Monitoring Pendapatan &amp; Nitrogen Bulanan (Tanggal 1–31)</span>
           </h3>
           <p className="text-xs text-gray-600 mt-0.5 font-medium">
-            Rekap otomatis PSI, Shift 1 + Shift Malam (19.00â€“Tutup, Bagi Hasil 70% MNG / 30% Oprt), dan pencapaian target 4 outlet.
+            Rekap otomatis PSI, Shift 1 + Shift Malam (19.00–Tutup, Bagi Hasil 70% MNG / 30% Oprt), dan pencapaian target 4 outlet.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
@@ -531,15 +531,15 @@ export function MonthlyMonitoringMatrixCard({
               </td>
               {matrix.totalsByOutlet.map((t, idx) => (
                 <td key={idx} colSpan={6} className="px-3 py-2 border border-gray-300 text-center">
-                  Target: <b>Rp {t.dailyTarget.toLocaleString("id-ID")}/hr</b> â€¢ Avg:{" "}
-                  <b>Rp {t.avgDaily.toLocaleString("id-ID")}/hr</b> â€¢{" "}
+                  Target: <b>Rp {t.dailyTarget.toLocaleString("id-ID")}/hr</b> • Avg:{" "}
+                  <b>Rp {t.avgDaily.toLocaleString("id-ID")}/hr</b> •{" "}
                   <span className={t.pct >= 100 ? "text-emerald-700 font-black" : "text-red-700 font-black"}>
                     {t.pct.toFixed(1)}%
                   </span>
                 </td>
               ))}
               <td colSpan={4} className="px-3 py-2 border border-gray-300 text-center bg-amber-50">
-                Target 4 Outlet: <b>Rp {matrix.grandRekap.dailyTarget.toLocaleString("id-ID")}/hr</b> â€¢ Avg:{" "}
+                Target 4 Outlet: <b>Rp {matrix.grandRekap.dailyTarget.toLocaleString("id-ID")}/hr</b> • Avg:{" "}
                 <b>Rp {matrix.grandRekap.avgDaily.toLocaleString("id-ID")}/hr</b> ({matrix.grandRekap.pct.toFixed(1)}%)
               </td>
             </tr>
@@ -723,7 +723,7 @@ export function DailyOutletComparisonMatrixCard({
         <div>
           <h3 className="font-extrabold text-gray-900 text-base flex items-center gap-2">
             <TrendingUp size={19} className="text-indigo-700 shrink-0" />
-            <span>Perbandingan Pendapatan Outlet Per Hari (Tanggal 1â€“31 â€¢ Bulan Lalu vs Berjalan)</span>
+            <span>Perbandingan Pendapatan Outlet Per Hari (Tanggal 1–31 • Bulan Lalu vs Berjalan)</span>
           </h3>
           <p className="text-xs text-gray-600 mt-0.5 font-medium">
             Matriks harian 4 outlet (4 bulan berurutan) lengkap dengan Target/Hari, Rata-rata/Hari, % Capaian, dan selisih Naik/Turun Rp.

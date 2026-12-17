@@ -41,7 +41,8 @@ import {
   Sparkles,
   HelpCircle,
   Edit3,
-  ShieldCheck
+  ShieldCheck,
+  Video
 } from "lucide-react";
 import { 
   getProducts, 
@@ -93,6 +94,8 @@ const getPeriodLabel = (period: PeriodType): string => {
     case "5years": return "5 Tahun Terakhir";
   }
 };
+
+import LiveGrid from "@/components/CCTV/LiveGrid";
 
 // Helper untuk filter rentang tanggal/hari
 const isWithinPeriod = (dateInput: string | Date | undefined, period: PeriodType) => {
@@ -173,13 +176,16 @@ const DEFAULT_SYSTEM_SETTINGS = {
   iotHeartbeatAlert: true
 };
 
+// Form kosong untuk modal Tambah/Edit Produk Gudang Pusat (Gudang Pusat / Master Stok)
+const EMPTY_PRODUCT_FORM = { name: '', harga: 0, hpp: 0, stok: 0, img: '', category: 'nitrogen', barcode: '' };
+
 export default function OwnerDashboard() {
   const [activeTab, setActiveTab] = useState<"overview" | "cabang" | "stock" | "karyawan" | "audit" | "crm" | "keuangan" | "pengaturan">("overview");
   const [selectedBranch, setSelectedBranch] = useState("Semua Cabang");
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodType>("today");
   const [selectedSnapshot, setSelectedSnapshot] = useState<string | null>(null);
   const [selectedFraudModal, setSelectedFraudModal] = useState<any | null>(null);
-  const [auditView, setAuditView] = useState<"cctv" | "fraud">("cctv");
+  const [auditView, setAuditView] = useState<"cctv" | "live" | "fraud">("cctv");
   const [auditSearch, setAuditSearch] = useState("");
   const [todayLabel, setTodayLabel] = useState("");
   
@@ -200,6 +206,9 @@ export default function OwnerDashboard() {
   const [ownerScannerActive, setOwnerScannerActive] = useState(false);
   const [scannedBarcode, setScannedBarcode] = useState("");
   const [scannedProductResult, setScannedProductResult] = useState<any | null>(null);
+  const [productToDelete, setProductToDelete] = useState<any | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState(false);
+  const [productToast, setProductToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
   const [showOperatorModal, setShowOperatorModal] = useState(false);
   const [newOperator, setNewOperator] = useState<{id?: number, name: string, pin: string, branch: string, role?: string, baseCommissionRate?: number}>({ name: '', pin: '', branch: '', role: 'Operator', baseCommissionRate: 5 });
   const [kpiSettings, setKpiSettings] = useState<KPISettings>(DEFAULT_KPI_SETTINGS);
@@ -258,6 +267,50 @@ export default function OwnerDashboard() {
     }
     setIsOwnerUnlocked(false);
   };
+
+  // --- CRUD PRODUK GUDANG PUSAT (Edit / Hapus) ---
+  const openEditProduct = (prod: any) => {
+    setNewProduct({
+      id: prod.id,
+      name: prod.name || '',
+      harga: Number(prod.harga) || 0,
+      hpp: Number(prod.hpp) || 0,
+      stok: Number(prod.stok) || 0,
+      img: prod.img || '',
+      category: prod.category || 'nitrogen',
+      barcode: prod.barcode || ''
+    });
+    setShowProductModal(true);
+  };
+
+  const handleDeleteProduct = async (prod: any) => {
+    if (!prod) return;
+    setDeletingProduct(true);
+    try {
+      if (prod.id !== undefined && prod.id !== null) {
+        const { error } = await supabase.from('products').delete().eq('id', prod.id);
+        if (error) throw error;
+      }
+      const updated = products.filter((p: any) => String(p.id) !== String(prod.id));
+      setProducts(updated);
+      saveProducts(updated);
+      setProductToDelete(null);
+      setShowProductModal(false);
+      setNewProduct({ ...EMPTY_PRODUCT_FORM });
+      setProductToast({ msg: `Produk "${prod.name}" berhasil dihapus dari gudang pusat.`, type: 'success' });
+    } catch (err: any) {
+      setProductToast({ msg: `Gagal menghapus produk: ${err?.message || 'error tidak diketahui'}`, type: 'error' });
+    } finally {
+      setDeletingProduct(false);
+    }
+  };
+
+  // Notifikasi produk auto-hilang setelah 4 detik
+  useEffect(() => {
+    if (!productToast) return;
+    const timer = setTimeout(() => setProductToast(null), 4000);
+    return () => clearTimeout(timer);
+  }, [productToast]);
 
 
   // Ambil data Transaksi, Absensi, Shift, dan Hardware IoT langsung dari Database Supabase
@@ -1773,6 +1826,14 @@ export default function OwnerDashboard() {
                 </div>
                 <div className="flex items-center space-x-2 w-full sm:w-auto">
                   <button 
+                    onClick={() => setAuditView("live")}
+                    className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center space-x-1.5 ${auditView === "live" ? "bg-red-600 text-white shadow-sm" : "bg-red-50 text-red-700 border border-red-200 hover:bg-red-100"}`}
+                    title="Pantau kamera CCTV secara live"
+                  >
+                    <Video size={14} />
+                    <span>Live CCTV</span>
+                  </button>
+                  <button 
                     onClick={() => setAuditView("cctv")}
                     className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center space-x-1.5 ${auditView === "cctv" ? "bg-slate-900 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
                   >
@@ -1821,7 +1882,9 @@ export default function OwnerDashboard() {
                 </div>
               </div>
 
-              {auditView === "cctv" ? (
+              {auditView === "live" ? (
+                <LiveGrid />
+              ) : auditView === "cctv" ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
                   {filteredAuditSnapshots.map((snap, i) => (
                     <div key={snap.id || i} onClick={() => setSelectedSnapshot(snap.img || snap.url)} className="bg-white rounded-2xl overflow-hidden border-2 border-gray-200 shadow-sm hover:shadow-lg transition-all group cursor-pointer relative flex flex-col justify-between">
@@ -1959,10 +2022,29 @@ export default function OwnerDashboard() {
           {/* TAB 3: STOCK & HARGA */}
           {activeTab === "stock" && (
             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+              {productToast && (
+                <div className={`mx-5 mt-4 px-4 py-3 rounded-xl text-sm font-bold border flex items-center gap-2 ${productToast.type === 'error' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                  {productToast.type === 'error' ? <AlertCircle size={16} /> : <CheckCircle size={16} />}
+                  <span>{productToast.msg}</span>
+                  <button
+                    type="button"
+                    onClick={() => setProductToast(null)}
+                    className="ml-auto opacity-60 hover:opacity-100 cursor-pointer"
+                    title="Tutup notifikasi"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
               <div className="p-5 border-b bg-gray-50/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div>
-                  <h3 className="font-extrabold text-xl text-gray-900">Master Data Produk & Stok</h3>
-                  <p className="text-xs text-gray-500 font-medium">Kelola katalog layanan, stok barang ritel, dan barcode</p>
+                  <h3 className="font-extrabold text-xl text-gray-900 flex items-center gap-2">
+                    Master Data Produk & Stok
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                      <Package size={11} /> Gudang Pusat
+                    </span>
+                  </h3>
+                  <p className="text-xs text-gray-500 font-medium">Kelola katalog layanan, stok barang ritel, barcode, serta edit / hapus produk</p>
                 </div>
                 <div className="flex items-center space-x-2.5">
                   <button 
@@ -2230,16 +2312,26 @@ export default function OwnerDashboard() {
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <button 
-                            onClick={() => {
-                              setNewProduct({ ...prod });
-                              setShowProductModal(true);
-                            }}
-                            className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
-                          >
-                            Edit
-                          </button>
+
+                        <td className="p-4 text-right">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEditProduct(prod)}
+                              title={`Edit produk ${prod.name}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 font-bold text-xs transition-colors cursor-pointer"
+                            >
+                              <Edit3 size={13} /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setProductToDelete(prod)}
+                              title={`Hapus produk ${prod.name}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 font-bold text-xs transition-colors cursor-pointer"
+                            >
+                              <Trash2 size={13} /> Hapus
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -4052,6 +4144,44 @@ export default function OwnerDashboard() {
       )}
 
       {/* Add Product Modal */}
+      {/* MODAL KONFIRMASI HAPUS PRODUK GUDANG PUSAT */}
+      {productToDelete && (
+        <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-gray-200 overflow-hidden">
+            <div className="p-5 flex items-start gap-3">
+              <div className="p-2.5 bg-red-100 text-red-600 rounded-xl shrink-0">
+                <Trash2 size={20} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-extrabold text-lg text-gray-900">Hapus Produk?</h3>
+                <p className="text-sm text-gray-600 mt-1 break-words">
+                  <b>{productToDelete.name}</b> akan dihapus dari data gudang pusat
+                  {productToDelete.barcode ? ` (barcode: ${productToDelete.barcode})` : ''}. Tindakan ini tidak dapat dibatalkan.
+                </p>
+              </div>
+            </div>
+            <div className="px-5 py-3 bg-gray-50 border-t border-gray-100 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setProductToDelete(null)}
+                disabled={deletingProduct}
+                className="px-4 py-2 font-bold text-gray-700 bg-gray-200 hover:bg-gray-300 rounded-lg text-sm cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteProduct(productToDelete)}
+                disabled={deletingProduct}
+                className="px-4 py-2 font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg text-sm cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                <Trash2 size={14} /> {deletingProduct ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showProductModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col border border-gray-200 text-gray-900 overflow-hidden my-auto">
@@ -4211,20 +4341,7 @@ export default function OwnerDashboard() {
               {newProduct.id ? (
                 <button 
                   type="button"
-                  onClick={async () => {
-                    if (!confirm('Hapus produk ini? Tindakan tidak dapat dibatalkan.')) return;
-                    try {
-                      await supabase.from('products').delete().eq('id', newProduct.id);
-                      const updated = products.filter(p => p.id !== newProduct.id);
-                      setProducts(updated);
-                      saveProducts(updated);
-                      setShowProductModal(false);
-                      setNewProduct({ name: '', harga: 0, hpp: 0, stok: 0, img: '', category: 'nitrogen', barcode: '' });
-                      alert('Produk berhasil dihapus!');
-                    } catch (err: any) {
-                      alert('Gagal menghapus: ' + (err?.message || 'Error'));
-                    }
-                  }} 
+                  onClick={() => setProductToDelete(newProduct)} 
                   className="px-4 py-2 font-bold text-red-600 hover:bg-red-50 border border-red-200 rounded-lg text-sm cursor-pointer"
                 >
                   🗑 Hapus
